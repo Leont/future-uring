@@ -163,8 +163,8 @@ class Future::UIO::Handle {
 		my $buffer = "\0" x $length;
 		my $flags = $args{flags} // 0;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
-		$s_flags |= IORING_RECVSEND_POLL_FIRST if $args{poll_first};
-		my $id = $ring->recv($fh, $buffer, $flags, $s_flags, sub($res, $flags) {
+		my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
+		my $id = $ring->recv($fh, $buffer, $flags, $p_flags, $s_flags, sub($res, $flags) {
 			if ($res > 0) {
 				$future->done($res == $length ? $buffer : substr($buffer, 0, $res));
 			} elsif ($res == 0) {
@@ -215,8 +215,8 @@ class Future::UIO::Handle {
 		my $future = Future::UIO::_Future->new;
 		my $flags = $args{flags} // 0;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
-		$s_flags |= IORING_RECVSEND_POLL_FIRST if $args{poll_first};
-		my $id = $ring->send($fh, $buffer, $flags, $s_flags, sub($res, $flags) {
+		my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
+		my $id = $ring->send($fh, $buffer, $flags, $p_flags, $s_flags, sub($res, $flags) {
 			if ($res >= 0) {
 				$future->done($res);
 			} else {
@@ -232,8 +232,8 @@ class Future::UIO::Handle {
 		my $future = Future::UIO::_Future->new;
 		my $flags = $args{flags} // 0;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
-		$s_flags |= IORING_RECVSEND_POLL_FIRST if $args{poll_first};
-		my $id = $ring->sendto($fh, $buffer, $flags, $name, $s_flags, sub($res, $flags) {
+		my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
+		my $id = $ring->sendto($fh, $buffer, $flags, $name, $p_flags, $s_flags, sub($res, $flags) {
 			if ($res >= 0) {
 				$future->done($res);
 			} else {
