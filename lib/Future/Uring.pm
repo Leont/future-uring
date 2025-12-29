@@ -1,4 +1,4 @@
-package Future::UIO;
+package Future::Uring;
 
 use 5.020;
 use warnings;
@@ -35,11 +35,11 @@ my %clocks = (
 );
 
 sub to_handle($fh) {
-	return Future::UIO::Handle->new(ring => $ring, fh => $fh);
+	return Future::Uring::Handle->new(ring => $ring, fh => $fh);
 }
 
 sub link($old_path, $new_path, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
 	my $id = $ring->link($old_path, $new_path, $flags, $s_flags, sub($res, $flags) {
@@ -55,7 +55,7 @@ sub link($old_path, $new_path, %args) {
 }
 
 sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
 	my $id = $ring->linkat($old_dir, $old_path, $new_dir, $new_path, $flags, $s_flags, sub($res, $flags) {
@@ -71,7 +71,7 @@ sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
 }
 
 sub link_timeout($seconds, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $time_spec = Time::Spec->new($seconds);
 	my $flags = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
@@ -89,7 +89,7 @@ sub link_timeout($seconds, %args) {
 }
 
 sub mkdir($path, $mode, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $id = $ring->mkdir($path, $mode, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
@@ -104,7 +104,7 @@ sub mkdir($path, $mode, %args) {
 }
 
 sub mkdirat($dir, $path, $mode, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $id = $ring->mkdirat($dir, $path, $mode, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
@@ -119,7 +119,7 @@ sub mkdirat($dir, $path, $mode, %args) {
 }
 
 sub nop(%args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = to_sflags(\%args);
 	my $id = $ring->nop($s_flags, sub($res, $flags) {
 		if ($res < 0) {
@@ -153,7 +153,7 @@ my %extra_flags = (
 use subs 'open';
 
 sub open($filename, $open_mode = '<', %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = to_sflags(\%args);
 	my $flags = $main_flags{$open_mode} // croak("Unknown mode '$open_mode'");
 	for my $key (keys %extra_flags) {
@@ -163,7 +163,7 @@ sub open($filename, $open_mode = '<', %args) {
 	my $id = $ring->open($filename, $flags, $mode, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "$open_mode&=", $res;
-			$future->done(Future::UIO::Handle->new(ring => $ring, fh => $fh));
+			$future->done(Future::Uring::Handle->new(ring => $ring, fh => $fh));
 		} else {
 			local $! = -$res;
 			$future->fail("open: $!\n");
@@ -174,7 +174,7 @@ sub open($filename, $open_mode = '<', %args) {
 }
 
 sub openat($base_dir, $filename, $open_mode = '<', %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = to_sflags(\%args);
 	my $flags = $main_flags{$open_mode} // croak("Unknown mode '$open_mode'");
 	for my $key (keys %extra_flags) {
@@ -184,7 +184,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 	my $id = $ring->openat($base_dir, $filename, $flags, $mode, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "$open_mode&=", $res;
-			$future->done(Future::UIO::Handle->new(ring => $ring, fh => $fh));
+			$future->done(Future::Uring::Handle->new(ring => $ring, fh => $fh));
 		} else {
 			local $! = -$res;
 			$future->fail("openat: $!\n");
@@ -195,7 +195,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 }
 
 sub rename($old_path, $new_path, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = 0;
 	$flags |= RENAME_EXCHANGE if $args{exchange};
@@ -213,7 +213,7 @@ sub rename($old_path, $new_path, %args) {
 }
 
 sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
 	my $id = $ring->renameat($old_dir, $old_path, $new_dir, $new_path, $flags, $s_flags, sub($res, $flags) {
@@ -229,12 +229,12 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 }
 
 sub socket($domain, $type, $protocols, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "+<&=", $res;
-			$future->done(Future::UIO::Handle->new(ring => $ring, fh => $fh));
+			$future->done(Future::Uring::Handle->new(ring => $ring, fh => $fh));
 		} else {
 			local $! = -$res;
 			$future->fail("socket: $!\n");
@@ -244,7 +244,7 @@ sub socket($domain, $type, $protocols, %args) {
 }
 
 sub timeout_for($seconds, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $time_spec = Time::Spec->new($seconds);
 	my $clock_id = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : 0;
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS;
@@ -264,7 +264,7 @@ sub timeout_for($seconds, %args) {
 }
 
 sub timeout_until($seconds, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $time_spec = Time::Spec->new($seconds);
 	my $clock_id = $clocks{$args{clock}} // croak("No such clock $args{clock}");
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS | IORING_TIMEOUT_ABS;
@@ -287,7 +287,7 @@ sub timeout_remove() {}
 sub timeout_update() {}
 
 sub unlink($path, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $flags = $args{rmdir} ? AT_REMOVEDIR : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $id = $ring->unlink($path, $flags, $s_flags, sub($res, $flags) {
@@ -303,7 +303,7 @@ sub unlink($path, %args) {
 }
 
 sub unlinkat($dir, $path, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $flags = $args{rmdir} ? AT_REMOVEDIR : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $id = $ring->unlinkat($dir, $path, $flags, $s_flags, sub($res, $flags) {
@@ -332,7 +332,7 @@ my %events = (
 );
 
 sub waitid($type_name, $id, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $type = $types{$type_name} // croak "Unknown wait type $type_name";
 	my $info = Signal::Info->new;
 	my $s_flags = to_sflags(\%args);
@@ -351,7 +351,7 @@ sub waitid($type_name, $id, %args) {
 }
 
 sub waitpid($pid, %args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $info = Signal::Info->new;
 	my $s_flags = to_sflags(\%args);
 	my $id = $ring->waitid(P_PID, $pid, $info, WEXITED, 0, $s_flags, sub($res, $flags) {
@@ -366,7 +366,7 @@ sub waitpid($pid, %args) {
 }
 
 sub waitall(%args) {
-	my $future = Future::UIO::_Future->new;
+	my $future = Future::Uring::_Future->new;
 	my $info = Signal::Info->new;
 	my $s_flags = to_sflags(\%args);
 	my $id = $ring->waitid(P_ALL, -1, $info, WEXITED, 0, $s_flags, sub($res, $flags) {
@@ -383,7 +383,7 @@ sub waitall(%args) {
 # ABSTRACT: Future-returning io_uring functions
 
 package
-	Future::UIO::_Future;
+	Future::Uring::_Future;
 
 use parent 'Future';
 

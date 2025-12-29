@@ -4,9 +4,9 @@ use warnings;
 use experimental 'signatures';
 use Object::Pad;
 
-require Future::UIO;
+require Future::Uring;
 
-class Future::UIO::Handle {
+class Future::Uring::Handle {
 	use IO::Uring qw/IORING_FSYNC_DATASYNC IOSQE_ASYNC IOSQE_IO_LINK IOSQE_IO_HARDLINK IOSQE_IO_DRAIN IORING_RECVSEND_POLL_FIRST/;
 
 	field $ring :param;
@@ -22,12 +22,12 @@ class Future::UIO::Handle {
 	}
 
 	method accept(%args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		$ring->accept($fh, $s_flags, sub($res, $flags) {
 			if ($res >= 0) {
 				open my $fh, "+<&=", $res;
-				$future->done(Future::UIO::Handle->new(ring => $ring, fh => $fh));
+				$future->done(Future::Uring::Handle->new(ring => $ring, fh => $fh));
 			} else {
 				local $! = -$res;
 				$future->fail("accept: $!\n");
@@ -37,7 +37,7 @@ class Future::UIO::Handle {
 	}
 
 	method bind($name, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->bind($fh, $name, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -52,7 +52,7 @@ class Future::UIO::Handle {
 	}
 
 	method close(%args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->close($fh, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -67,7 +67,7 @@ class Future::UIO::Handle {
 	}
 
 	method connect($name, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->connect($fh, $name, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -82,7 +82,7 @@ class Future::UIO::Handle {
 	}
 
 	method fallocate($offset, $length, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->fallocate($fh, $offset, $length, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -97,7 +97,7 @@ class Future::UIO::Handle {
 	}
 
 	method fsync(%args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $flags = $args{datasync} ? IORING_FSYNC_DATASYNC : 0;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->fsync($fh, $flags, $s_flags, sub($res, $flags) {
@@ -113,7 +113,7 @@ class Future::UIO::Handle {
 	}
 
 	method listen($size, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->listen($fh, $size, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -128,7 +128,7 @@ class Future::UIO::Handle {
 	}
 
 	method ftruncate($length, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->ftruncate($fh, $length, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -143,7 +143,7 @@ class Future::UIO::Handle {
 	}
 
 	method poll($mask, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->poll($fh, $mask, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -159,7 +159,7 @@ class Future::UIO::Handle {
 
 
 	method recv($length, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $buffer = "\0" x $length;
 		my $flags = $args{flags} // 0;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
@@ -179,7 +179,7 @@ class Future::UIO::Handle {
 	}
 
 	method read($length, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $buffer = "\0" x $length;
 		my $offset = $args{offset} // -1;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
@@ -196,7 +196,7 @@ class Future::UIO::Handle {
 	}
 
 	method read_into($buffer, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $offset = $args{offset} // -1;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->read($fh, $buffer, $offset, $s_flags, sub($res, $flags) {
@@ -212,7 +212,7 @@ class Future::UIO::Handle {
 	}
 
 	method send($buffer, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $flags = $args{flags} // 0;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
@@ -229,7 +229,7 @@ class Future::UIO::Handle {
 	}
 
 	method sendto($buffer, $name, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $flags = $args{flags} // 0;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
@@ -247,7 +247,7 @@ class Future::UIO::Handle {
 	}
 
 	method shutdown($how, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->shutdown($fh, $how, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -262,7 +262,7 @@ class Future::UIO::Handle {
 	}
 
 	method splice($out_fh, $nbytes, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $off_in = $args{off_in} // -1;
 		my $off_out = $args{off_out} // -1;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
@@ -279,7 +279,7 @@ class Future::UIO::Handle {
 	}
 
 	method tee($out_fh, $nbytes, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->tee($fh, $out_fh, $nbytes, 0, $s_flags, sub($res, $flags) {
 			if ($res < 0) {
@@ -295,7 +295,7 @@ class Future::UIO::Handle {
 	
 
 	method write($buffer, %args) {
-		my $future = Future::UIO::_Future->new;
+		my $future = Future::Uring::_Future->new;
 		my $offset = $args{offset} // -1;
 		my $s_flags = %args ? to_sflags(\%args) : 0;
 		my $id = $ring->write($fh, $buffer, $offset, $s_flags, sub($res, $flags) {
@@ -312,6 +312,6 @@ class Future::UIO::Handle {
 	}
 }
 
-# PODNAME: Future::UIO::Handle
+# PODNAME: Future::Uring::Handle
 # ABSTRACT: A Uring filehandle
 1;
