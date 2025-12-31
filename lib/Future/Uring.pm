@@ -17,7 +17,7 @@ use IO::Socket;
 use Signal::Info qw/CLD_EXITED/;
 use Time::Spec;
 
-my $ring = IO::Uring->new(32);
+our $ring = IO::Uring->new(32);
 
 my sub to_sflags($args) {
 	my $result = 0;
@@ -35,7 +35,7 @@ my %clocks = (
 );
 
 sub to_handle($fh) {
-	return Future::Uring::Handle->new(ring => $ring, fh => $fh);
+	return Future::Uring::Handle->new(fh => $fh);
 }
 
 sub link($old_path, $new_path, %args) {
@@ -163,7 +163,7 @@ sub open($filename, $open_mode = '<', %args) {
 	my $id = $ring->open($filename, $flags, $mode, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "$open_mode&=", $res;
-			$future->done(Future::Uring::Handle->new(ring => $ring, fh => $fh));
+			$future->done(Future::Uring::Handle->new(fh => $fh));
 		} else {
 			local $! = -$res;
 			$future->fail("open: $!\n");
@@ -184,7 +184,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 	my $id = $ring->openat($base_dir, $filename, $flags, $mode, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "$open_mode&=", $res;
-			$future->done(Future::Uring::Handle->new(ring => $ring, fh => $fh));
+			$future->done(Future::Uring::Handle->new(fh => $fh));
 		} else {
 			local $! = -$res;
 			$future->fail("openat: $!\n");
@@ -234,7 +234,7 @@ sub socket($domain, $type, $protocols, %args) {
 	$ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "+<&=", $res;
-			$future->done(Future::Uring::Handle->new(ring => $ring, fh => $fh));
+			$future->done(Future::Uring::Handle->new(fh => $fh));
 		} else {
 			local $! = -$res;
 			$future->fail("socket: $!\n");

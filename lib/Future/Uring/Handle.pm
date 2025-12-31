@@ -6,10 +6,12 @@ use Object::Pad;
 
 require Future::Uring;
 
+*ring = *Future::Uring::ring;
+our $ring;
+
 class Future::Uring::Handle {
 	use IO::Uring qw/IORING_FSYNC_DATASYNC IOSQE_ASYNC IOSQE_IO_LINK IOSQE_IO_HARDLINK IOSQE_IO_DRAIN IORING_RECVSEND_POLL_FIRST/;
 
-	field $ring :param;
 	field $fh   :param :reader;
 
 	my sub to_sflags($args) {
