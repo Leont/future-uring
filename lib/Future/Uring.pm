@@ -247,7 +247,7 @@ sub socket($domain, $type, $protocols, %args) {
 
 sub timeout_for($seconds, %args) {
 	my $future = Future::Uring::_Future->new;
-	my $time_spec = Time::Spec->new($seconds);
+	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $clock_id = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : 0;
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS;
 	my $counter = $args{counter} // 0;
@@ -267,7 +267,7 @@ sub timeout_for($seconds, %args) {
 
 sub timeout_until($seconds, %args) {
 	my $future = Future::Uring::_Future->new;
-	my $time_spec = Time::Spec->new($seconds);
+	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $clock_id = $clocks{$args{clock}} // croak("No such clock $args{clock}");
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS | IORING_TIMEOUT_ABS;
 	my $counter = $args{counter} // 0;
