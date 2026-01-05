@@ -24,7 +24,7 @@ our $ring = IO::Uring->new(32);
 my sub to_sflags($args) {
 	my $result = 0;
 	$result |= IOSQE_ASYNC       if $args->{async};
-	$result |= IOSQE_IO_LINK     if $args->{link};
+	$result |= IOSQE_IO_LINK     if $args->{link} || $args->{timeout};
 	$result |= IOSQE_IO_HARDLINK if $args->{hardlink};
 	$result |= IOSQE_IO_DRAIN    if $args->{drain};
 	return $result;
@@ -35,6 +35,15 @@ my %clocks = (
 	boottime  => IORING_TIMEOUT_BOOTTIME,
 	realtime  => IORING_TIMEOUT_REALTIME,
 );
+
+my sub add_timeout($ring, $args) {
+	my $time_spec = ref $args->{timeout} ? $args->{timeout} : Time::Spec->new($args->{timeout});
+	my ($flags, $s_flags) = (0, 0);
+	$flags |= $clocks{$args->{timeout_clock}} // croak("No such clock $args->{timeout_clock}") if $args->{timeout_clock};
+	$flags |= IORING_TIMEOUT_ABS if $args->{timeout_absolute};
+	$s_flags |= IOSQE_IO_LINK    if $args->{link};
+	$ring->link_timeout($time_spec, $flags, $s_flags);
+}
 
 sub to_handle($fh) {
 	return Future::Uring::Handle->new($fh);
@@ -62,6 +71,7 @@ sub link($old_path, $new_path, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -78,24 +88,7 @@ sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
-	return $future;
-}
-
-sub link_timeout($seconds, %args) {
-	my $future = Future::Uring::_Future->new;
-	my $time_spec = Time::Spec->new($seconds);
-	my $flags = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : 0;
-	my $s_flags = %args ? to_sflags(\%args) : 0;
-	my $id = $ring->link_timeout($time_spec, $flags, $s_flags, sub($res, $flags) {
-		if ($res != -ECANCELED) {
-			local $! = -$res;
-			$future->fail("link_timeout: $!\n");
-		} else {
-			$future->done;
-		}
-		$time_spec;
-	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -111,6 +104,7 @@ sub mkdir($path, $mode, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -126,6 +120,7 @@ sub mkdirat($dir, $path, $mode, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -141,6 +136,7 @@ sub nop(%args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -181,6 +177,7 @@ sub open($filename, $open_mode = '<', %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -202,6 +199,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -220,6 +218,7 @@ sub rename($old_path, $new_path, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -236,6 +235,7 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -251,6 +251,7 @@ sub socket($domain, $type, $protocols, %args) {
 			$future->fail("socket: $!\n");
 		}
 	});
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -271,6 +272,7 @@ sub timeout_for($seconds, %args) {
 		$time_spec;
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -291,6 +293,7 @@ sub timeout_until($seconds, %args) {
 		$time_spec;
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -310,6 +313,7 @@ sub unlink($path, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -326,6 +330,7 @@ sub unlinkat($dir, $path, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -358,6 +363,7 @@ sub waitid($type_name, $id, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($ident, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -373,6 +379,7 @@ sub waitpid($pid, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -388,6 +395,7 @@ sub waitall(%args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -418,8 +426,6 @@ Some text about the functions
 =func linkat
 
  linkat($old_dir, $old_path, $new_dir, $new_path, %args)
-
-=func link_timeout
 
 =func mkdir
 

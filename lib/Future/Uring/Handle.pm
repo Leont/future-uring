@@ -9,19 +9,41 @@ require Future::Uring;
 *ring = *Future::Uring::ring;
 our $ring;
 
-use IO::Uring qw/IORING_FSYNC_DATASYNC IOSQE_ASYNC IOSQE_IO_LINK IOSQE_IO_HARDLINK IOSQE_IO_DRAIN IORING_RECVSEND_POLL_FIRST/;
+use IO::Uring qw/
+	IORING_FSYNC_DATASYNC IOSQE_ASYNC IOSQE_IO_LINK IOSQE_IO_HARDLINK IOSQE_IO_DRAIN IORING_RECVSEND_POLL_FIRST
+	IORING_TIMEOUT_ABS IORING_TIMEOUT_BOOTTIME IORING_TIMEOUT_REALTIME
+	/;
 
 my sub to_sflags($args) {
 	my $result = 0;
 	$result |= IOSQE_ASYNC       if $args->{async};
-	$result |= IOSQE_IO_LINK     if $args->{link};
+	$result |= IOSQE_IO_LINK     if $args->{link} || $args->{timeout};
 	$result |= IOSQE_IO_HARDLINK if $args->{hardlink};
 	$result |= IOSQE_IO_DRAIN    if $args->{drain};
 	return $result;
 }
 
+my %clocks = (
+	monotonic => 0,
+	boottime  => IORING_TIMEOUT_BOOTTIME,
+	realtime  => IORING_TIMEOUT_REALTIME,
+);
+
+my sub add_timeout($ring, $args) {
+	my $time_spec = ref $args->{timeout} ? $args->{timeout} : Time::Spec->new($args->{timeout});
+	my ($flags, $s_flags) = (0, 0);
+	$flags |= $clocks{$args->{timeout_clock}} // croak("No such clock $args->{timeout_clock}") if $args->{timeout_clock};
+	$flags |= IORING_TIMEOUT_ABS if $args->{timeout_absolute};
+	$s_flags |= IOSQE_IO_LINK    if $args->{link};
+	$ring->link_timeout($time_spec, $flags, $s_flags);
+}
+
 sub new($class, $fh) {
 	return bless { fh => $fh }, $class;
+}
+
+sub inner($self) {
+	return $self->{fh};
 }
 
 sub accept($self, %args) {
@@ -36,6 +58,7 @@ sub accept($self, %args) {
 			$future->fail("accept: $!\n");
 		}
 	});
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -51,6 +74,7 @@ sub bind($self, $name, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -66,6 +90,7 @@ sub close($self, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -81,6 +106,7 @@ sub connect($self, $name, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -96,6 +122,7 @@ sub fallocate($self, $offset, $length, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -112,6 +139,7 @@ sub fsync($self, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -127,6 +155,7 @@ sub listen($self, $size, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -142,6 +171,7 @@ sub ftruncate($self, $length, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -157,6 +187,7 @@ sub poll($self, $mask, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -177,6 +208,7 @@ sub recv($self, $length, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -194,6 +226,7 @@ sub read($self, $length, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -210,6 +243,7 @@ sub read_into($self, $buffer, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -227,6 +261,7 @@ sub send($self, $buffer, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -245,6 +280,7 @@ sub sendto($self, $buffer, $name, %args) {
 		($buffer, $name);
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -260,6 +296,7 @@ sub shutdown($self, $how, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -277,6 +314,7 @@ sub splice($self, $out_fh, $nbytes, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -292,6 +330,7 @@ sub tee($self, $out_fh, $nbytes, %args) {
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
@@ -310,6 +349,7 @@ sub write($self, $buffer, %args) {
 		$buffer;
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
