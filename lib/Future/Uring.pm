@@ -40,6 +40,15 @@ sub to_handle($fh) {
 	return Future::Uring::Handle->new($fh);
 }
 
+sub run_once($timeout = undef) {
+	if (defined $timeout and $timeout != 0) {
+		my $timespec = ref($timeout) ? $timeout : Time::Spec->new($timeout);
+		$ring->run_once(1, $timespec);
+	} else {
+		$ring->run_once(not defined $timeout);
+	}
+}
+
 sub link($old_path, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
@@ -399,6 +408,8 @@ sub await($self) {
 =head1 FUNCTIONS
 
 Some text about the functions
+
+=func run_once($timeout)
 
 =func link
 
