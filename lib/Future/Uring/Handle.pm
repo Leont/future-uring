@@ -51,7 +51,7 @@ sub accept($self, %args) {
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->accept($self->{fh}, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
-			open my $fh, "+<&=", $res;
+			my $fh = $self->{fh}->new_from_fd($res, 'w+');
 			$future->done(Future::Uring::Handle->new($fh));
 		} else {
 			local $! = -$res;
