@@ -218,8 +218,10 @@ sub read($self, $length, %args) {
 	my $offset = $args{offset} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $id = $ring->read($self->{fh}, $buffer, $offset, $s_flags, sub($res, $flags) {
-		if ($res >= 0) {
+		if ($res > 0) {
 			$future->done($res == $length ? $buffer : substr($buffer, 0, $res));
+		} elsif ($res == 0) {
+			$future->done;
 		} else {
 			local $! = -$res;
 			$future->fail("read: $!\n");
