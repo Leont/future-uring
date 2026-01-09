@@ -62,6 +62,7 @@ sub link($old_path, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->link($old_path, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -79,6 +80,7 @@ sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->linkat($old_dir, $old_path, $new_dir, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -95,6 +97,7 @@ sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
 sub mkdir($path, $mode, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->mkdir($path, $mode, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -111,6 +114,7 @@ sub mkdir($path, $mode, %args) {
 sub mkdirat($dir, $path, $mode, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->mkdirat($dir, $path, $mode, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -127,6 +131,7 @@ sub mkdirat($dir, $path, $mode, %args) {
 sub nop(%args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = to_sflags(\%args);
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->nop($s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -167,6 +172,7 @@ sub open($filename, $open_mode = '<', %args) {
 		$flags |= $extra_flags{$key} if $args{$key};
 	}
 	my $mode = $args{mode} || 0777;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->open($filename, $flags, $mode, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "$open_mode&=", $res;
@@ -189,6 +195,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 		$flags |= $extra_flags{$key} if $args{$key};
 	}
 	my $mode = $args{mode} || 0777;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->openat($base_dir, $filename, $flags, $mode, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "$open_mode&=", $res;
@@ -209,6 +216,7 @@ sub rename($old_path, $new_path, %args) {
 	my $flags = 0;
 	$flags |= RENAME_EXCHANGE if $args{exchange};
 	$flags |= RENAME_NOREPLACE if $args{no_replace};
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->rename($old_path, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -226,6 +234,7 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->renameat($old_dir, $old_path, $new_dir, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -242,6 +251,7 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 sub socket($domain, $type, $protocols, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
 	$ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "+<&=", $res;
@@ -262,6 +272,7 @@ sub timeout_for($seconds, %args) {
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS;
 	my $counter = $args{counter} // 0;
 	my $s_flags = to_sflags(\%args);
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->timeout($time_spec, $counter, $flags, $s_flags, sub($res, $flags) {
 		if ($res != -ETIME) {
 			local $! = -$res;
@@ -283,6 +294,7 @@ sub timeout_until($seconds, %args) {
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS | IORING_TIMEOUT_ABS;
 	my $counter = $args{counter} // 0;
 	my $s_flags = to_sflags(\%args);
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->timeout($time_spec, $counter, $flags, $s_flags, sub($res, $flags) {
 		if ($res != -ETIME) {
 			local $! = -$res;
@@ -304,6 +316,7 @@ sub unlink($path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $flags = $args{rmdir} ? AT_REMOVEDIR : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->unlink($path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -321,6 +334,7 @@ sub unlinkat($dir, $path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $flags = $args{rmdir} ? AT_REMOVEDIR : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->unlinkat($dir, $path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			local $! = -$res;
@@ -354,6 +368,7 @@ sub waitid($type_name, $id, %args) {
 	my $s_flags = to_sflags(\%args);
 	my $event = defined $args{event} ? $events{$args{event}} // croak("No such event $args{event}") : WEXITED;
 	$event |= WNOWAIT if $args{nowait};
+	$ring->ensure_sqes(2) if $args{timeout};
 
 	my $ident = $ring->waitid($type, $id, $info, $event, 0, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
@@ -371,6 +386,7 @@ sub waitpid($pid, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $info = Signal::Info->new;
 	my $s_flags = to_sflags(\%args);
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->waitid(P_PID, $pid, $info, WEXITED, 0, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			$future->done($info->code == CLD_EXITED ? ($info->status << 8) : $info->status);
@@ -387,6 +403,7 @@ sub waitall(%args) {
 	my $future = Future::Uring::_Future->new;
 	my $info = Signal::Info->new;
 	my $s_flags = to_sflags(\%args);
+	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->waitid(P_ALL, -1, $info, WEXITED, 0, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			$future->done($info->code == CLD_EXITED ? ($info->status << 8) : $info->status);
