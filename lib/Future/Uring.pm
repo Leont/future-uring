@@ -14,7 +14,7 @@ use Errno qw/ETIME ECANCELED/;
 use Fcntl qw/O_RDONLY O_RDWR O_WRONLY O_APPEND O_CREAT O_DIRECT O_DSYNC O_EXCL O_NOFOLLOW O_SYNC O_TMPFILE/;
 use IO::File;
 use IO::Socket;
-use Signal::Info qw/CLD_EXITED/;
+use Signal::Info qw/CLD_EXITED CLD_DUMPED/;
 use Time::Spec;
 
 use Future::Uring::Handle;
@@ -356,7 +356,7 @@ my %types = (
 );
 
 my %events = (
-	existed   => WEXITED,
+	exited    => WEXITED,
 	stopped   => WSTOPPED,
 	continued => WCONTINUED,
 );
@@ -377,43 +377,20 @@ sub waitid($type_name, $id, %args) {
 			$future->fail("waitid: $!");
 		}
 	});
+
 	$future->on_cancel(sub { $ring->cancel($ident, 0, 0) });
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
 sub waitpid($pid, %args) {
-	my $future = Future::Uring::_Future->new;
-	my $info = Signal::Info->new;
-	my $s_flags = to_sflags(\%args);
-	$ring->ensure_sqes(2) if $args{timeout};
-	my $id = $ring->waitid(P_PID, $pid, $info, WEXITED, 0, $s_flags, sub($res, $flags) {
-		if ($res >= 0) {
-			$future->done($info->code == CLD_EXITED ? ($info->status << 8) : $info->status);
-		} else {
-			$future->fail("waitpid: $!");
-		}
+	my $first = waitid('pid', $pid, %args);
+	return $first->then(sub($info) {
+		my $second = Future->new;
+		my $status = $info->code == CLD_EXITED ? ($info->status << 8) :
+			$info->code == CLD_DUMPED ? $info->status | 128 : $info->status;
+		$second->done($status);
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
-	add_timeout($ring, \%args) if $args{timeout};
-	return $future;
-}
-
-sub waitall(%args) {
-	my $future = Future::Uring::_Future->new;
-	my $info = Signal::Info->new;
-	my $s_flags = to_sflags(\%args);
-	$ring->ensure_sqes(2) if $args{timeout};
-	my $id = $ring->waitid(P_ALL, -1, $info, WEXITED, 0, $s_flags, sub($res, $flags) {
-		if ($res >= 0) {
-			$future->done($info->code == CLD_EXITED ? ($info->status << 8) : $info->status);
-		} else {
-			$future->fail("waitall: $!");
-		}
-	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
-	add_timeout($ring, \%args) if $args{timeout};
-	return $future;
 }
 
 # ABSTRACT: Future-returning io_uring functions
@@ -475,8 +452,6 @@ Some text about the functions
 =func waitid
 
 =func waitpid
-
-=func waitall
 
 =func to_handle
 
