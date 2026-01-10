@@ -184,7 +184,7 @@ sub ftruncate($self, $length, %args) {
 }
 
 sub poll($self, $mask, %args) {
-	my $future = Future::Uring::_Future->new;
+	my $future = Future::Uring::_PollFuture->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->poll($self->{fh}, $mask, $s_flags, sub($res, $flags) {
@@ -195,6 +195,7 @@ sub poll($self, $mask, %args) {
 			$future->done;
 		}
 	});
+	$future->set_udata('uring_id', $id);
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
@@ -373,5 +374,37 @@ sub write($self, $buffer, %args) {
 	return $future;
 }
 
-# ABSTRACT: A Uring filehandle
+package
+	Future::Uring::_PollFuture;
+
+use parent -norequire, 'Future::Uring::_Future';
+
+use IO::Uring qw/IORING_POLL_UPDATE_EVENTS/;
+
+sub update($original, %args) {
+	my $future = Future::Uring::_Future->new;
+	my $old_id = $original->udata('uring_id');
+	my $s_flags = %args ? to_sflags(\%args) : 0;
+	my ($flags, $mask) = (0, 0);
+	if (defined $args{mask}) {
+		$mask = $args{mask};
+		$flags |= IORING_POLL_UPDATE_EVENTS;
+	}
+	$ring->ensure_sqes(2) if $args{timeout};
+	my $id = $ring->poll_update($old_id, undef, $mask, $flags, $s_flags, sub($res, $flags) {
+		if ($res < 0) {
+			local $! = -$res;
+			$future->fail("poll_update: $!\n");
+		} else {
+			$future->done;
+		}
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
+
 1;
+
+# ABSTRACT: A Uring filehandle
+

@@ -266,7 +266,7 @@ sub socket($domain, $type, $protocols, %args) {
 }
 
 sub timeout_for($seconds, %args) {
-	my $future = Future::Uring::_Future->new;
+	my $future = Future::Uring::_TimeoutFuture->new;
 	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $clock_id = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : 0;
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS;
@@ -282,13 +282,14 @@ sub timeout_for($seconds, %args) {
 		}
 		$time_spec;
 	});
+	$future->set_udata('uring_id', $id);
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
 sub timeout_until($seconds, %args) {
-	my $future = Future::Uring::_Future->new;
+	my $future = Future::Uring::_TimeoutFuture->new;
 	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $clock_id = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : IORING_TIMEOUT_REALTIME;
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS | IORING_TIMEOUT_ABS;
@@ -304,13 +305,11 @@ sub timeout_until($seconds, %args) {
 		}
 		$time_spec;
 	});
+	$future->set_udata('uring_id', $id);
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
-
-sub timeout_remove() {}
-sub timeout_update() {}
 
 sub unlink($path, %args) {
 	my $future = Future::Uring::_Future->new;
@@ -405,6 +404,38 @@ sub await($self) {
 	return $self;
 }
 
+package
+	Future::Uring::_TimeoutFuture;
+
+use parent -norequire, 'Future::Uring::_Future';
+
+sub update($original, $seconds, %args) {
+	my $future = Future::Uring::_Future->new;
+	my $id = $original->udata('uring_id');
+
+	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
+	my $flags = $args{flags} // 0;
+	my $s_flags = to_sflags(\%args);
+	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->timeout_update($time_spec, $id, $flags, $s_flags, sub($res, $flags) {
+		if ($res < 0) {
+			local $! = -$res;
+			$future->fail("timeout_update$!\n");
+		} else {
+			$future->done;
+		}
+		$time_spec;
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
+
+
+1;
+
+# ABSTRACT: Future returning uring methods
+
 =head1 DESCRIPTION
 
 =head1 FUNCTIONS
@@ -440,10 +471,6 @@ Some text about the functions
 =func timeout_for
 
 =func timeout_until
-
-=func timeout_remove
-
-=func timeout_update
 
 =func unlink
 
