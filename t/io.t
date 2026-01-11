@@ -85,9 +85,7 @@ subtest connect => sub {
 
 		my $f = $client_handle->connect($sockname);
 		ok(!eval { $f->get; 1 }, 'Future::Uring::connect fails on closed server');
-		is([ $f->failure ],
-			[ "connect: Connection refused\n" ],
-			'Future::Uring::connect failure');
+		like($f->failure, qr/^connect: Connection refused at t\/io\.t line \d+\n$/, 'Future::Uring::connect failure');
 	}
 };
 
@@ -239,9 +237,7 @@ subtest send => sub {
 		local $SIG{PIPE} = 'IGNORE';
 		my $f = $writer->send('BYTES');
 		ok(!eval { $f->get }, 'Future::Uring::send fails on EPIPE');
-		is([ $f->failure ],
-			[ "send: Broken pipe\n" ],
-			'Future::Uring::send failure for EPIPE');
+		like($f->failure, qr/send: Broken pipe at t\/io\.t line \d+\n/, 'Future::Uring::send failure for EPIPE');
 	}
 };
 
@@ -276,9 +272,7 @@ subtest write => sub {
 		local $SIG{PIPE} = 'IGNORE';
 		my $f = $writer->write("BYTES");
 		ok(!eval { $f->get }, "Future::Uring::Handle::write fails on EPIPE");
-		is([ $f->failure ],
-			[ "write: Broken pipe\n" ],
-			"Future::Uring::Handle::write failure for EPIPE");
+		like($f->failure, qr/write: Broken pipe at t\/io\.t line \d+\n/, "Future::Uring::Handle::write failure for EPIPE");
 	}
 };
 

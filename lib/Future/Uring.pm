@@ -18,6 +18,7 @@ use Signal::Info qw/CLD_EXITED CLD_DUMPED/;
 use Time::Spec;
 
 use Future::Uring::Handle;
+use Future::Uring::Exception;
 
 our $ring = IO::Uring->new(32);
 
@@ -60,13 +61,13 @@ sub run_once($timeout = undef) {
 
 sub link($old_path, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->link($old_path, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("link: $!\n");
+			$future->fail(Future::Uring::Exception->new('link', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -78,13 +79,13 @@ sub link($old_path, $new_path, %args) {
 
 sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->linkat($old_dir, $old_path, $new_dir, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("link: $!\n");
+			$future->fail(Future::Uring::Exception->new('linkat', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -96,12 +97,12 @@ sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
 
 sub mkdir($path, $mode, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->mkdir($path, $mode, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("mkdir: $!\n");
+			$future->fail(Future::Uring::Exception->new('mkdir', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -113,12 +114,12 @@ sub mkdir($path, $mode, %args) {
 
 sub mkdirat($dir, $path, $mode, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->mkdirat($dir, $path, $mode, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("mkdirat: $!\n");
+			$future->fail(Future::Uring::Exception->new('mkdirat', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -130,12 +131,12 @@ sub mkdirat($dir, $path, $mode, %args) {
 
 sub nop(%args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = to_sflags(\%args);
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->nop($s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("nop: $!\n");
+			$future->fail(Future::Uring::Exception->new('nop', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -166,6 +167,7 @@ use subs 'open';
 
 sub open($filename, $open_mode = '<', %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = to_sflags(\%args);
 	my $flags = $main_flags{$open_mode} // croak("Unknown mode '$open_mode'");
 	for my $key (keys %extra_flags) {
@@ -178,8 +180,7 @@ sub open($filename, $open_mode = '<', %args) {
 			open my $fh, "$open_mode&=", $res;
 			$future->done(Future::Uring::Handle->new($fh));
 		} else {
-			local $! = -$res;
-			$future->fail("open: $!\n");
+			$future->fail(Future::Uring::Exception->new('open', $res, $sourcename, $line));
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
@@ -189,6 +190,7 @@ sub open($filename, $open_mode = '<', %args) {
 
 sub openat($base_dir, $filename, $open_mode = '<', %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = to_sflags(\%args);
 	my $flags = $main_flags{$open_mode} // croak("Unknown mode '$open_mode'");
 	for my $key (keys %extra_flags) {
@@ -201,8 +203,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 			open my $fh, "$open_mode&=", $res;
 			$future->done(Future::Uring::Handle->new($fh));
 		} else {
-			local $! = -$res;
-			$future->fail("openat: $!\n");
+			$future->fail(Future::Uring::Exception->new('openat', $res, $sourcename, $line));
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
@@ -212,6 +213,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 
 sub rename($old_path, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = 0;
 	$flags |= RENAME_EXCHANGE if $args{exchange};
@@ -219,8 +221,7 @@ sub rename($old_path, $new_path, %args) {
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->rename($old_path, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("rename: $!\n");
+			$future->fail(Future::Uring::Exception->new('rename', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -232,13 +233,13 @@ sub rename($old_path, $new_path, %args) {
 
 sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->renameat($old_dir, $old_path, $new_dir, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("rename: $!\n");
+			$future->fail(Future::Uring::Exception->new('renameat', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -250,6 +251,7 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 
 sub socket($domain, $type, $protocols, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	$ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
@@ -257,8 +259,7 @@ sub socket($domain, $type, $protocols, %args) {
 			open my $fh, "+<&=", $res;
 			$future->done(Future::Uring::Handle->new($fh));
 		} else {
-			local $! = -$res;
-			$future->fail("socket: $!\n");
+			$future->fail(Future::Uring::Exception->new('socket', $res, $sourcename, $line));
 		}
 	});
 	add_timeout($ring, \%args) if $args{timeout};
@@ -267,6 +268,7 @@ sub socket($domain, $type, $protocols, %args) {
 
 sub timeout_for($seconds, %args) {
 	my $future = Future::Uring::_TimeoutFuture->new;
+	my (undef, $sourcename, $line) = caller;
 	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $clock_id = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : 0;
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS;
@@ -275,8 +277,7 @@ sub timeout_for($seconds, %args) {
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->timeout($time_spec, $counter, $flags, $s_flags, sub($res, $flags) {
 		if ($res != -ETIME) {
-			local $! = -$res;
-			$future->fail("timeout_for: $!\n");
+			$future->fail(Future::Uring::Exception->new('timeout', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -290,6 +291,7 @@ sub timeout_for($seconds, %args) {
 
 sub timeout_until($seconds, %args) {
 	my $future = Future::Uring::_TimeoutFuture->new;
+	my (undef, $sourcename, $line) = caller;
 	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $clock_id = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : IORING_TIMEOUT_REALTIME;
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS | IORING_TIMEOUT_ABS;
@@ -298,8 +300,7 @@ sub timeout_until($seconds, %args) {
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->timeout($time_spec, $counter, $flags, $s_flags, sub($res, $flags) {
 		if ($res != -ETIME) {
-			local $! = -$res;
-			$future->fail("timeout_until: $!\n");
+			$future->fail(Future::Uring::Exception->new('timeout', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -313,13 +314,13 @@ sub timeout_until($seconds, %args) {
 
 sub unlink($path, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $flags = $args{rmdir} ? AT_REMOVEDIR : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->unlink($path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("unlink: $!\n");
+			$future->fail(Future::Uring::Exception->new('unlink', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -331,13 +332,13 @@ sub unlink($path, %args) {
 
 sub unlinkat($dir, $path, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $flags = $args{rmdir} ? AT_REMOVEDIR : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->unlinkat($dir, $path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("unlinkat: $!\n");
+			$future->fail(Future::Uring::Exception->new('unlinkat', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -362,6 +363,7 @@ my %events = (
 
 sub waitid($type_name, $id, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $type = $types{$type_name} // croak "Unknown wait type $type_name";
 	my $info = Signal::Info->new;
 	my $s_flags = to_sflags(\%args);
@@ -373,7 +375,7 @@ sub waitid($type_name, $id, %args) {
 		if ($res >= 0) {
 			$future->done($info);
 		} else {
-			$future->fail("waitid: $!");
+			$future->fail(Future::Uring::Exception->new('waitid', $res, $sourcename, $line));
 		}
 	});
 
@@ -411,6 +413,7 @@ use parent -norequire, 'Future::Uring::_Future';
 
 sub update($original, $seconds, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $id = $original->udata('uring_id');
 
 	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
@@ -419,8 +422,7 @@ sub update($original, $seconds, %args) {
 	$ring->ensure_sqes(2) if $args{timeout};
 	$ring->timeout_update($time_spec, $id, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("timeout_update$!\n");
+			$future->fail(Future::Uring::Exception->new('timeout_update', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}

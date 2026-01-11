@@ -48,6 +48,7 @@ sub inner($self) {
 
 sub accept($self, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	$ring->accept($self->{fh}, $s_flags, sub($res, $flags) {
@@ -55,8 +56,7 @@ sub accept($self, %args) {
 			my $fh = $self->{fh}->new_from_fd($res, 'w+');
 			$future->done(Future::Uring::Handle->new($fh));
 		} else {
-			local $! = -$res;
-			$future->fail("accept: $!\n");
+			$future->fail(Future::Uring::Exception->new('accept', $res, $sourcename, $line));
 		}
 	});
 	add_timeout($ring, \%args) if $args{timeout};
@@ -65,12 +65,12 @@ sub accept($self, %args) {
 
 sub bind($self, $name, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->bind($self->{fh}, $name, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("bind: $!\n");
+			$future->fail(Future::Uring::Exception->new('bind', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -82,12 +82,12 @@ sub bind($self, $name, %args) {
 
 sub close($self, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->close($self->{fh}, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("close: $!\n");
+			$future->fail(Future::Uring::Exception->new('close', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -99,12 +99,12 @@ sub close($self, %args) {
 
 sub connect($self, $name, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->connect($self->{fh}, $name, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("connect: $!\n");
+			$future->fail(Future::Uring::Exception->new('connect', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -116,12 +116,12 @@ sub connect($self, $name, %args) {
 
 sub fallocate($self, $offset, $length, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->fallocate($self->{fh}, $offset, $length, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("fallocate: $!\n");
+			$future->fail(Future::Uring::Exception->new('fallocate', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -133,13 +133,13 @@ sub fallocate($self, $offset, $length, %args) {
 
 sub fsync($self, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $flags = $args{datasync} ? IORING_FSYNC_DATASYNC : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->fsync($self->{fh}, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("fsync: $!\n");
+			$future->fail(Future::Uring::Exception->new('fsync', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -151,12 +151,12 @@ sub fsync($self, %args) {
 
 sub listen($self, $size, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->listen($self->{fh}, $size, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("listen: $!\n");
+			$future->fail(Future::Uring::Exception->new('listen', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -168,12 +168,12 @@ sub listen($self, $size, %args) {
 
 sub ftruncate($self, $length, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->ftruncate($self->{fh}, $length, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("ftruncate: $!\n");
+			$future->fail(Future::Uring::Exception->new('ftruncate', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -185,12 +185,12 @@ sub ftruncate($self, $length, %args) {
 
 sub poll($self, $mask, %args) {
 	my $future = Future::Uring::_PollFuture->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->poll($self->{fh}, $mask, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("poll: $!\n");
+			$future->fail(Future::Uring::Exception->new('poll', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -203,6 +203,7 @@ sub poll($self, $mask, %args) {
 
 sub recv($self, $length, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $buffer = "\0" x $length;
 	my $flags = $args{flags} // 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
@@ -214,8 +215,7 @@ sub recv($self, $length, %args) {
 		} elsif ($res == 0) {
 			$future->done;
 		} else {
-			local $! = -$res;
-			$future->fail("recv: $!\n");
+			$future->fail(Future::Uring::Exception->new('recv', $res, $sourcename, $line));
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
@@ -225,6 +225,7 @@ sub recv($self, $length, %args) {
 
 sub read($self, $length, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $buffer = "\0" x $length;
 	my $offset = $args{offset} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
@@ -235,8 +236,7 @@ sub read($self, $length, %args) {
 		} elsif ($res == 0) {
 			$future->done;
 		} else {
-			local $! = -$res;
-			$future->fail("read: $!\n");
+			$future->fail(Future::Uring::Exception->new('read', $res, $sourcename, $line));
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
@@ -246,6 +246,7 @@ sub read($self, $length, %args) {
 
 sub read_into($self, $buffer, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $offset = $args{offset} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
@@ -253,8 +254,7 @@ sub read_into($self, $buffer, %args) {
 		if ($res >= 0) {
 			$future->done($res);
 		} else {
-			local $! = -$res;
-			$future->fail("read: $!\n");
+			$future->fail(Future::Uring::Exception->new('read', $res, $sourcename, $line));
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
@@ -264,6 +264,7 @@ sub read_into($self, $buffer, %args) {
 
 sub send($self, $buffer, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $flags = $args{flags} // 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
@@ -272,8 +273,7 @@ sub send($self, $buffer, %args) {
 		if ($res >= 0) {
 			$future->done($res);
 		} else {
-			local $! = -$res;
-			$future->fail("send: $!\n");
+			$future->fail(Future::Uring::Exception->new('send', $res, $sourcename, $line));
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
@@ -283,6 +283,7 @@ sub send($self, $buffer, %args) {
 
 sub sendto($self, $buffer, $name, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $flags = $args{flags} // 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
@@ -291,8 +292,7 @@ sub sendto($self, $buffer, $name, %args) {
 		if ($res >= 0) {
 			$future->done($res);
 		} else {
-			local $! = -$res;
-			$future->fail("sendto: $!\n");
+			$future->fail(Future::Uring::Exception->new('sendto', $res, $sourcename, $line));
 		}
 		($buffer, $name);
 	});
@@ -303,12 +303,12 @@ sub sendto($self, $buffer, $name, %args) {
 
 sub shutdown($self, $how, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->shutdown($self->{fh}, $how, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("shutdown: $!\n");
+			$future->fail(Future::Uring::Exception->new('shutdown', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -320,14 +320,14 @@ sub shutdown($self, $how, %args) {
 
 sub splice($self, $out_fh, $nbytes, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $off_in = $args{off_in} // -1;
 	my $off_out = $args{off_out} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->splice($self->{fh}, $off_in, $out_fh, $off_out, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("splice: $!\n");
+			$future->fail(Future::Uring::Exception->new('splice', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -339,12 +339,12 @@ sub splice($self, $out_fh, $nbytes, %args) {
 
 sub tee($self, $out_fh, $nbytes, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->tee($self->{fh}, $out_fh, $nbytes, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("tee: $!\n");
+			$future->fail(Future::Uring::Exception->new('tee', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -357,6 +357,7 @@ sub tee($self, $out_fh, $nbytes, %args) {
 
 sub write($self, $buffer, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $offset = $args{offset} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
@@ -364,8 +365,7 @@ sub write($self, $buffer, %args) {
 		if ($res >= 0) {
 			$future->done($res);
 		} else {
-			local $! = -$res;
-			$future->fail("write: $!\n");
+			$future->fail(Future::Uring::Exception->new('write', $res, $sourcename, $line));
 		}
 		$buffer;
 	});
@@ -383,6 +383,7 @@ use IO::Uring qw/IORING_POLL_UPDATE_EVENTS/;
 
 sub update($original, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $old_id = $original->udata('uring_id');
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my ($flags, $mask) = (0, 0);
@@ -393,8 +394,7 @@ sub update($original, %args) {
 	$ring->ensure_sqes(2) if $args{timeout};
 	my $id = $ring->poll_update($old_id, undef, $mask, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			local $! = -$res;
-			$future->fail("poll_update: $!\n");
+			$future->fail(Future::Uring::Exception->new('poll_update', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
