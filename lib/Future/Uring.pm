@@ -249,6 +249,38 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 	return $future;
 }
 
+sub rmdir($path, %args) {
+	my $future = Future::Uring::_Future->new;
+	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
+	my $id = $ring->unlink($path, AT_REMOVEDIR, $s_flags, sub($res, $flags) {
+		if ($res < 0) {
+			$future->fail(exception('rmdir', $res));
+		} else {
+			$future->done;
+		}
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
+
+sub rmdirat($dir, $path, %args) {
+	my $future = Future::Uring::_Future->new;
+	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->ensure_sqes(2) if $args{timeout};
+	my $id = $ring->unlinkat($dir, $path, AT_REMOVEDIR, $s_flags, sub($res, $flags) {
+		if ($res < 0) {
+			$future->fail(exception('rmdirat', $res));
+		} else {
+			$future->done;
+		}
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
+
 sub socket($domain, $type, $protocols, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
@@ -315,10 +347,9 @@ sub timeout_until($seconds, %args) {
 sub unlink($path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
-	my $flags = $args{rmdir} ? AT_REMOVEDIR : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
-	my $id = $ring->unlink($path, $flags, $s_flags, sub($res, $flags) {
+	my $id = $ring->unlink($path, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('unlink', $res, $sourcename, $line));
 		} else {
@@ -333,10 +364,9 @@ sub unlink($path, %args) {
 sub unlinkat($dir, $path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
-	my $flags = $args{rmdir} ? AT_REMOVEDIR : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->ensure_sqes(2) if $args{timeout};
-	my $id = $ring->unlinkat($dir, $path, $flags, $s_flags, sub($res, $flags) {
+	my $id = $ring->unlinkat($dir, $path, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('unlinkat', $res, $sourcename, $line));
 		} else {
@@ -467,6 +497,10 @@ Some text about the functions
 =func rename
 
 =func renameat
+
+=func rmdir
+
+=func rmdirat
 
 =func socket
 
