@@ -129,23 +129,6 @@ sub mkdirat($dir, $path, $mode, %args) {
 	return $future;
 }
 
-sub nop(%args) {
-	my $future = Future::Uring::_Future->new;
-	my (undef, $sourcename, $line) = caller;
-	my $s_flags = to_sflags(\%args);
-	$ring->ensure_sqes(2) if $args{timeout};
-	my $id = $ring->nop($s_flags, sub($res, $flags) {
-		if ($res < 0) {
-			$future->fail(Future::Uring::Exception->new('nop', $res, $sourcename, $line));
-		} else {
-			$future->done;
-		}
-	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
-	add_timeout($ring, \%args) if $args{timeout};
-	return $future;
-}
-
 my %main_flags = (
 	'<'   => O_RDONLY,
 	'+<'  => O_RDWR,
@@ -487,8 +470,6 @@ Some text about the functions
 =func mkdir
 
 =func mkdirat
-
-=func nop
 
 =func open
 
