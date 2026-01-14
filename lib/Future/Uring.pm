@@ -64,7 +64,7 @@ sub link($old_path, $new_path, %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->link($old_path, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('link', $res, $sourcename, $line));
@@ -82,7 +82,7 @@ sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->linkat($old_dir, $old_path, $new_dir, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('linkat', $res, $sourcename, $line));
@@ -99,7 +99,7 @@ sub mkdir($path, $mode, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->mkdir($path, $mode, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('mkdir', $res, $sourcename, $line));
@@ -116,7 +116,7 @@ sub mkdirat($dir, $path, $mode, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->mkdirat($dir, $path, $mode, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('mkdirat', $res, $sourcename, $line));
@@ -157,7 +157,7 @@ sub open($filename, $open_mode = '<', %args) {
 		$flags |= $extra_flags{$key} if $args{$key};
 	}
 	my $mode = $args{mode} || 0777;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->open($filename, $flags, $mode, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "$open_mode&=", $res;
@@ -180,7 +180,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 		$flags |= $extra_flags{$key} if $args{$key};
 	}
 	my $mode = $args{mode} || 0777;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->openat($base_dir, $filename, $flags, $mode, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "$open_mode&=", $res;
@@ -201,7 +201,7 @@ sub rename($old_path, $new_path, %args) {
 	my $flags = 0;
 	$flags |= RENAME_EXCHANGE if $args{exchange};
 	$flags |= RENAME_NOREPLACE if $args{no_replace};
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->rename($old_path, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('rename', $res, $sourcename, $line));
@@ -219,7 +219,7 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $flags = $args{follow_symlink} ? AT_SYMLINK_FOLLOW : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->renameat($old_dir, $old_path, $new_dir, $new_path, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('renameat', $res, $sourcename, $line));
@@ -235,7 +235,7 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 sub rmdir($path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->unlink($path, AT_REMOVEDIR, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(exception('rmdir', $res));
@@ -251,7 +251,7 @@ sub rmdir($path, %args) {
 sub rmdirat($dir, $path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->unlinkat($dir, $path, AT_REMOVEDIR, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(exception('rmdirat', $res));
@@ -268,7 +268,7 @@ sub socket($domain, $type, $protocols, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	$ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			open my $fh, "+<&=", $res;
@@ -289,7 +289,7 @@ sub timeout_for($seconds, %args) {
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS;
 	my $counter = $args{counter} // 0;
 	my $s_flags = to_sflags(\%args);
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->timeout($time_spec, $counter, $flags, $s_flags, sub($res, $flags) {
 		if ($res != -ETIME) {
 			$future->fail(Future::Uring::Exception->new('timeout', $res, $sourcename, $line));
@@ -312,7 +312,7 @@ sub timeout_until($seconds, %args) {
 	my $flags = $clock_id | IORING_TIMEOUT_ETIME_SUCCESS | IORING_TIMEOUT_ABS;
 	my $counter = $args{counter} // 0;
 	my $s_flags = to_sflags(\%args);
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->timeout($time_spec, $counter, $flags, $s_flags, sub($res, $flags) {
 		if ($res != -ETIME) {
 			$future->fail(Future::Uring::Exception->new('timeout', $res, $sourcename, $line));
@@ -331,7 +331,7 @@ sub unlink($path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->unlink($path, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('unlink', $res, $sourcename, $line));
@@ -348,7 +348,7 @@ sub unlinkat($dir, $path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->unlinkat($dir, $path, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('unlinkat', $res, $sourcename, $line));
@@ -382,7 +382,7 @@ sub waitid($type_name, $id, %args) {
 	my $s_flags = to_sflags(\%args);
 	my $event = defined $args{event} ? $events{$args{event}} // croak("No such event $args{event}") : WEXITED;
 	$event |= WNOWAIT if $args{nowait};
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 
 	my $ident = $ring->waitid($type, $id, $info, $event, 0, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
@@ -432,7 +432,7 @@ sub update($original, $seconds, %args) {
 	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $flags = $args{flags} // 0;
 	my $s_flags = to_sflags(\%args);
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	$ring->timeout_update($time_spec, $id, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('timeout_update', $res, $sourcename, $line));

@@ -50,7 +50,7 @@ sub accept($self, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	$ring->accept($self->{fh}, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			my $fh = $self->{fh}->new_from_fd($res, 'w+');
@@ -67,7 +67,7 @@ sub bind($self, $name, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->bind($self->{fh}, $name, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('bind', $res, $sourcename, $line));
@@ -84,7 +84,7 @@ sub close($self, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->close($self->{fh}, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('close', $res, $sourcename, $line));
@@ -101,7 +101,7 @@ sub connect($self, $name, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->connect($self->{fh}, $name, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('connect', $res, $sourcename, $line));
@@ -118,7 +118,7 @@ sub fallocate($self, $offset, $length, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->fallocate($self->{fh}, $offset, $length, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('fallocate', $res, $sourcename, $line));
@@ -136,7 +136,7 @@ sub fsync($self, %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $flags = $args{datasync} ? IORING_FSYNC_DATASYNC : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->fsync($self->{fh}, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('fsync', $res, $sourcename, $line));
@@ -153,7 +153,7 @@ sub listen($self, $size, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->listen($self->{fh}, $size, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('listen', $res, $sourcename, $line));
@@ -170,7 +170,7 @@ sub ftruncate($self, $length, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->ftruncate($self->{fh}, $length, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('ftruncate', $res, $sourcename, $line));
@@ -187,7 +187,7 @@ sub poll($self, $mask, %args) {
 	my $future = Future::Uring::_PollFuture->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->poll($self->{fh}, $mask, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('poll', $res, $sourcename, $line));
@@ -208,7 +208,7 @@ sub recv($self, $length, %args) {
 	my $flags = $args{flags} // 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->recv($self->{fh}, $buffer, $flags, $p_flags, $s_flags, sub($res, $flags) {
 		if ($res > 0) {
 			$future->done($res == $length ? $buffer : substr($buffer, 0, $res));
@@ -229,7 +229,7 @@ sub read($self, $length, %args) {
 	my $buffer = "\0" x $length;
 	my $offset = $args{offset} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->read($self->{fh}, $buffer, $offset, $s_flags, sub($res, $flags) {
 		if ($res > 0) {
 			$future->done($res == $length ? $buffer : substr($buffer, 0, $res));
@@ -249,7 +249,7 @@ sub read_into($self, $buffer, %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $offset = $args{offset} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->read($self->{fh}, $buffer, $offset, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			$future->done($res);
@@ -268,7 +268,7 @@ sub send($self, $buffer, %args) {
 	my $flags = $args{flags} // 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->send($self->{fh}, $buffer, $flags, $p_flags, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			$future->done($res);
@@ -287,7 +287,7 @@ sub sendto($self, $buffer, $name, %args) {
 	my $flags = $args{flags} // 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $p_flags = $args{poll_first} ? IORING_RECVSEND_POLL_FIRST : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->sendto($self->{fh}, $buffer, $flags, $name, $p_flags, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			$future->done($res);
@@ -305,7 +305,7 @@ sub shutdown($self, $how, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->shutdown($self->{fh}, $how, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('shutdown', $res, $sourcename, $line));
@@ -324,7 +324,7 @@ sub splice($self, $out_fh, $nbytes, %args) {
 	my $off_in = $args{off_in} // -1;
 	my $off_out = $args{off_out} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->splice($self->{fh}, $off_in, $out_fh, $off_out, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('splice', $res, $sourcename, $line));
@@ -341,7 +341,7 @@ sub tee($self, $out_fh, $nbytes, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->tee($self->{fh}, $out_fh, $nbytes, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('tee', $res, $sourcename, $line));
@@ -360,7 +360,7 @@ sub write($self, $buffer, %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $offset = $args{offset} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->write($self->{fh}, $buffer, $offset, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			$future->done($res);
@@ -391,7 +391,7 @@ sub update($original, %args) {
 		$mask = $args{mask};
 		$flags |= IORING_POLL_UPDATE_EVENTS;
 	}
-	$ring->ensure_sqes(2) if $args{timeout};
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->poll_update($old_id, undef, $mask, $flags, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('poll_update', $res, $sourcename, $line));
