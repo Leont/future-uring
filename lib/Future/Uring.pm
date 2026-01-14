@@ -20,7 +20,7 @@ use Time::Spec;
 use Future::Uring::Handle;
 use Future::Uring::Exception;
 
-our $ring = IO::Uring->new(32);
+our $ring = IO::Uring->new(our $ring_size //= 128);
 
 my sub to_sflags($args) {
 	my $result = 0;
