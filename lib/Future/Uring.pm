@@ -269,9 +269,10 @@ sub socket($domain, $type, $protocols, %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
+	my $class = $args{class} // 'IO::Socket';
 	$ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
-			open my $fh, "+<&=", $res;
+			my $fh = $class->new_from_fd($res);
 			$future->done(Future::Uring::Handle->new($fh));
 		} else {
 			$future->fail(Future::Uring::Exception->new('socket', $res, $sourcename, $line));
