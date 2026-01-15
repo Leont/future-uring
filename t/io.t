@@ -301,4 +301,43 @@ subtest waitpid => sub {
 	}
 };
 
+subtest read_timeout => sub {
+	local $SIG{ALRM} = sub { die "Timeout!" };
+
+	{
+		pipe my ($rd, $wr) or die "cannot pipe() - $!";
+		my $reader = Future::Uring::to_handle($rd);
+		my $future = $reader->read(4, timeout => 1);
+		alarm 2;
+		syswrite $wr, 'test';
+		my $result = eval { $future->get };
+		alarm 0;
+		is $result, 'test';
+	}
+	{
+		pipe my ($rd, $wr) or die "cannot pipe() - $!";
+		my $reader = Future::Uring::to_handle($rd);
+		my $future = $reader->read(4, timeout => 1);
+		alarm 2;
+		my $result = $future->await;
+		alarm 0;
+		my $failure = $result->failure;
+		like $failure, qr/read: Operation canceled at t\/io\.t line \d+\n/;
+	}
+	{
+		my $ring = $Future::Uring::ring;
+		$ring->nop(0) while $ring->sq_space_left > 1;
+
+		pipe my ($rd, $wr) or die "cannot pipe() - $!";
+		my $reader = Future::Uring::to_handle($rd);
+		my $future = $reader->read(4, timeout => 1);
+		# cmp_ok $ring->sq_space_left, '>', 100;
+		alarm 2;
+		my $result = $future->await;
+		alarm 0;
+		my $failure = $result->failure;
+		like $failure, qr/read: Operation canceled at t\/io\.t line \d+\n/;
+	}
+};
+
 done_testing;
