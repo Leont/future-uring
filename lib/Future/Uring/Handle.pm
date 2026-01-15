@@ -64,6 +64,23 @@ sub accept($self, %args) {
 	return $future;
 }
 
+sub allocate($self, $offset, $length, %args) {
+	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
+	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
+	my $id = $ring->fallocate($self->{fh}, $offset, $length, $s_flags, sub($res, $flags) {
+		if ($res < 0) {
+			$future->fail(Future::Uring::Exception->new('allocate', $res, $sourcename, $line));
+		} else {
+			$future->done;
+		}
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
+
 sub bind($self, $name, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
@@ -115,41 +132,6 @@ sub connect($self, $name, %args) {
 	return $future;
 }
 
-sub fallocate($self, $offset, $length, %args) {
-	my $future = Future::Uring::_Future->new;
-	my (undef, $sourcename, $line) = caller;
-	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
-	my $id = $ring->fallocate($self->{fh}, $offset, $length, $s_flags, sub($res, $flags) {
-		if ($res < 0) {
-			$future->fail(Future::Uring::Exception->new('fallocate', $res, $sourcename, $line));
-		} else {
-			$future->done;
-		}
-	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
-	add_timeout($ring, \%args) if $args{timeout};
-	return $future;
-}
-
-sub fsync($self, %args) {
-	my $future = Future::Uring::_Future->new;
-	my (undef, $sourcename, $line) = caller;
-	my $flags = $args{datasync} ? IORING_FSYNC_DATASYNC : 0;
-	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
-	my $id = $ring->fsync($self->{fh}, $flags, $s_flags, sub($res, $flags) {
-		if ($res < 0) {
-			$future->fail(Future::Uring::Exception->new('fsync', $res, $sourcename, $line));
-		} else {
-			$future->done;
-		}
-	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
-	add_timeout($ring, \%args) if $args{timeout};
-	return $future;
-}
-
 sub listen($self, $size, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
@@ -158,23 +140,6 @@ sub listen($self, $size, %args) {
 	my $id = $ring->listen($self->{fh}, $size, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('listen', $res, $sourcename, $line));
-		} else {
-			$future->done;
-		}
-	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
-	add_timeout($ring, \%args) if $args{timeout};
-	return $future;
-}
-
-sub ftruncate($self, $length, %args) {
-	my $future = Future::Uring::_Future->new;
-	my (undef, $sourcename, $line) = caller;
-	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
-	my $id = $ring->ftruncate($self->{fh}, $length, $s_flags, sub($res, $flags) {
-		if ($res < 0) {
-			$future->fail(Future::Uring::Exception->new('ftruncate', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -338,6 +303,24 @@ sub splice($self, $out_fh, $nbytes, %args) {
 	return $future;
 }
 
+sub sync($self, %args) {
+	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
+	my $flags = $args{datasync} ? IORING_FSYNC_DATASYNC : 0;
+	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
+	my $id = $ring->fsync($self->{fh}, $flags, $s_flags, sub($res, $flags) {
+		if ($res < 0) {
+			$future->fail(Future::Uring::Exception->new('sync', $res, $sourcename, $line));
+		} else {
+			$future->done;
+		}
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
+
 sub tee($self, $out_fh, $nbytes, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
@@ -355,6 +338,22 @@ sub tee($self, $out_fh, $nbytes, %args) {
 	return $future;
 }
 
+sub truncate($self, $length, %args) {
+	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
+	my $s_flags = %args ? to_sflags(\%args) : 0;
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
+	my $id = $ring->ftruncate($self->{fh}, $length, $s_flags, sub($res, $flags) {
+		if ($res < 0) {
+			$future->fail(Future::Uring::Exception->new('truncate', $res, $sourcename, $line));
+		} else {
+			$future->done;
+		}
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
 
 sub write($self, $buffer, %args) {
 	my $future = Future::Uring::_Future->new;
