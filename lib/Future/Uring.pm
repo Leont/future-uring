@@ -383,6 +383,7 @@ sub waitid($type_name, $id, %args) {
 	my $s_flags = to_sflags(\%args);
 	my $event = defined $args{event} ? $events{$args{event}} // croak("No such event $args{event}") : WEXITED;
 	$event |= WNOWAIT if $args{nowait};
+	$id = $id->fileno if $type_name eq 'pidfd' && Scalar::Util::blessed($id) && $id->isa('Linux::FD::Pid');
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 
 	my $ident = $ring->waitid($type, $id, $info, $event, 0, $s_flags, sub($res, $flags) {
