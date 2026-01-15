@@ -210,24 +210,6 @@ sub read($self, $length, %args) {
 	return $future;
 }
 
-sub read_into($self, $buffer, %args) {
-	my $future = Future::Uring::_Future->new;
-	my (undef, $sourcename, $line) = caller;
-	my $offset = $args{offset} // -1;
-	my $s_flags = %args ? to_sflags(\%args) : 0;
-	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
-	my $id = $ring->read($self->{fh}, $buffer, $offset, $s_flags, sub($res, $flags) {
-		if ($res >= 0) {
-			$future->done($res);
-		} else {
-			$future->fail(Future::Uring::Exception->new('read', $res, $sourcename, $line));
-		}
-	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
-	add_timeout($ring, \%args) if $args{timeout};
-	return $future;
-}
-
 sub send($self, $buffer, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
