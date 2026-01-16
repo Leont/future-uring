@@ -13,6 +13,7 @@ use IO::Uring qw/
 	IORING_FSYNC_DATASYNC IOSQE_ASYNC IOSQE_IO_LINK IOSQE_IO_HARDLINK IOSQE_IO_DRAIN IORING_RECVSEND_POLL_FIRST
 	IORING_TIMEOUT_ABS IORING_TIMEOUT_BOOTTIME IORING_TIMEOUT_REALTIME
 	/;
+use IO::Poll qw/POLLIN POLLOUT/;
 
 my sub to_sflags($args) {
 	my $result = 0;
@@ -150,10 +151,13 @@ sub listen($self, $size, %args) {
 	return $future;
 }
 
-sub poll($self, $mask, %args) {
+sub poll($self, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
+	my $mask = 0;
+	$mask |= POLLIN if $args{read};
+	$mask |= POLLOUT if $args{write};
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->poll($self->{fh}, $mask, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
@@ -366,19 +370,18 @@ package
 use parent -norequire, 'Future::Uring::_Future';
 
 use IO::Uring qw/IORING_POLL_UPDATE_EVENTS/;
+use IO::Poll qw/POLLIN POLLOUT/;
 
 sub update($original, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $old_id = $original->udata('uring_id');
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	my ($flags, $mask) = (0, 0);
-	if (defined $args{mask}) {
-		$mask = $args{mask};
-		$flags |= IORING_POLL_UPDATE_EVENTS;
-	}
+	my $mask = 0;
+	$mask |= POLLIN if $args{read};
+	$mask |= POLLOUT if $args{write};
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
-	my $id = $ring->poll_update($old_id, undef, $mask, $flags, $s_flags, sub($res, $flags) {
+	my $id = $ring->poll_update($old_id, undef, $mask, IORING_POLL_UPDATE_EVENTS, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('poll_update', $res, $sourcename, $line));
 		} else {
