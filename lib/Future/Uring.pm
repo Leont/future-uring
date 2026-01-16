@@ -12,6 +12,7 @@ use IO::Uring
 use Carp 'croak';
 use Errno qw/ETIME/;
 use Fcntl qw/O_RDONLY O_RDWR O_WRONLY O_APPEND O_CREAT O_DIRECT O_DSYNC O_EXCL O_NOFOLLOW O_SYNC O_TMPFILE/;
+use Socket qw/AF_INET AF_INET6 AF_UNIX SOCK_STREAM SOCK_DGRAM SOCK_SEQPACKET SOCK_RAW/;
 use IO::File;
 use IO::Socket;
 use Signal::Info qw/CLD_EXITED CLD_DUMPED/;
@@ -264,13 +265,29 @@ sub rmdirat($dir, $path, %args) {
 	return $future;
 }
 
-sub socket($domain, $type, $protocols, %args) {
+my %family_for = (
+	inet   => AF_INET,
+	inet6  => AF_INET6,
+	unix   => AF_UNIX,
+);
+
+my %type_for = (
+	stream    => SOCK_STREAM,
+	datagram  => SOCK_DGRAM,
+	seqpacket => SOCK_SEQPACKET,
+	raw       => SOCK_RAW,
+);
+
+sub socket($family_name, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
+	my $domain = $family_for{$family_name} // croak "No address family '$family_name' known";
+	my $type = defined $args{type} ? $type_for{$args{type}} : SOCK_STREAM;
+	my $protocol = defined $args{protocol} ? getprotobyname($args{protocol}) : 0;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $class = $args{class} // 'IO::Socket';
-	my $id = $ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
+	my $id = $ring->socket($domain, $type, $protocol, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			my $fh = $class->new_from_fd($res);
 			$future->done(Future::Uring::Handle->new($fh));
