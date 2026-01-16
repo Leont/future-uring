@@ -72,7 +72,7 @@ sub link($old_path, $new_path, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -90,7 +90,7 @@ sub linkat($old_dir, $old_path, $new_dir, $new_path, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -107,7 +107,7 @@ sub mkdir($path, $mode, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -124,7 +124,7 @@ sub mkdirat($dir, $path, $mode, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -166,7 +166,7 @@ sub open($filename, $open_mode = '<', %args) {
 			$future->fail(Future::Uring::Exception->new('open', $res, $sourcename, $line));
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -189,7 +189,7 @@ sub openat($base_dir, $filename, $open_mode = '<', %args) {
 			$future->fail(Future::Uring::Exception->new('openat', $res, $sourcename, $line));
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -209,7 +209,7 @@ sub rename($old_path, $new_path, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -227,7 +227,7 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -243,7 +243,7 @@ sub rmdir($path, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -259,7 +259,7 @@ sub rmdirat($dir, $path, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -270,7 +270,7 @@ sub socket($domain, $type, $protocols, %args) {
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $class = $args{class} // 'IO::Socket';
-	$ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
+	my $id = $ring->socket($domain, $type, $protocols, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			my $fh = $class->new_from_fd($res);
 			$future->done(Future::Uring::Handle->new($fh));
@@ -278,12 +278,13 @@ sub socket($domain, $type, $protocols, %args) {
 			$future->fail(Future::Uring::Exception->new('socket', $res, $sourcename, $line));
 		}
 	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
 sub timeout_for($seconds, %args) {
-	my $future = Future::Uring::_TimeoutFuture->new;
+	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $clock_id = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : 0;
@@ -299,14 +300,17 @@ sub timeout_for($seconds, %args) {
 		}
 		$time_spec;
 	});
-	$future->set_udata('uring_id', $id);
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	if ($args{mutable}) {
+		bless $future, 'Future::Uring::_TimeoutFuture';
+		$future->set_udata('uring_id', $id);
+		$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	}
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
 sub timeout_until($seconds, %args) {
-	my $future = Future::Uring::_TimeoutFuture->new;
+	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $time_spec = ref $seconds ? $seconds : Time::Spec->new($seconds);
 	my $clock_id = $args{clock} ? $clocks{$args{clock}} // croak("No such clock $args{clock}") : IORING_TIMEOUT_REALTIME;
@@ -322,8 +326,11 @@ sub timeout_until($seconds, %args) {
 		}
 		$time_spec;
 	});
-	$future->set_udata('uring_id', $id);
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	if ($args{mutable}) {
+		bless $future, 'Future::Uring::_TimeoutFuture';
+		$future->set_udata('uring_id', $id);
+		$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	}
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -340,7 +347,7 @@ sub unlink($path, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -357,7 +364,7 @@ sub unlinkat($dir, $path, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -394,7 +401,7 @@ sub waitid($type_name, $id, %args) {
 		}
 	});
 
-	$future->on_cancel(sub { $ring->cancel($ident, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($ident, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -443,7 +450,7 @@ sub update($original, $seconds, %args) {
 		}
 		$time_spec;
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }

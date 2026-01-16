@@ -52,7 +52,7 @@ sub accept($self, %args) {
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $class = $args{class} // ref $self->{fh};
-	$ring->accept($self->{fh}, $s_flags, sub($res, $flags) {
+	my $id = $ring->accept($self->{fh}, $s_flags, sub($res, $flags) {
 		if ($res >= 0) {
 			my $fh = $class->new_from_fd($res, 'w+');
 			$future->done(Future::Uring::Handle->new($fh));
@@ -60,6 +60,7 @@ sub accept($self, %args) {
 			$future->fail(Future::Uring::Exception->new('accept', $res, $sourcename, $line));
 		}
 	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -76,7 +77,7 @@ sub allocate($self, $offset, $length, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -93,7 +94,7 @@ sub bind($self, $name, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -110,7 +111,7 @@ sub close($self, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -127,7 +128,7 @@ sub connect($self, $name, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -144,13 +145,13 @@ sub listen($self, $size, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
 
 sub poll($self, $mask, %args) {
-	my $future = Future::Uring::_PollFuture->new;
+	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
@@ -161,8 +162,11 @@ sub poll($self, $mask, %args) {
 			$future->done;
 		}
 	});
-	$future->set_udata('uring_id', $id);
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	if ($args{mutable}) {
+		bless $future, 'Future::Uring::_PollFuture';
+		$future->set_udata('uring_id', $id);
+		$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	}
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -184,7 +188,7 @@ sub recv($self, $length, %args) {
 			$future->fail(Future::Uring::Exception->new('recv', $res, $sourcename, $line));
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -205,7 +209,7 @@ sub read($self, $length, %args) {
 			$future->fail(Future::Uring::Exception->new('read', $res, $sourcename, $line));
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -224,7 +228,7 @@ sub send($self, $buffer, %args) {
 			$future->fail(Future::Uring::Exception->new('send', $res, $sourcename, $line));
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -244,7 +248,7 @@ sub sendto($self, $buffer, $name, %args) {
 		}
 		($buffer, $name);
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -261,7 +265,7 @@ sub shutdown($self, $how, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -280,7 +284,7 @@ sub splice($self, $out_fh, $nbytes, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -298,7 +302,7 @@ sub sync($self, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -315,7 +319,7 @@ sub tee($self, $out_fh, $nbytes, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -332,7 +336,7 @@ sub truncate($self, $length, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -351,7 +355,7 @@ sub write($self, $buffer, %args) {
 		}
 		$buffer;
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
@@ -381,7 +385,7 @@ sub update($original, %args) {
 			$future->done;
 		}
 	});
-	$future->on_cancel(sub { $ring->cancel($id, 0, 0) });
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
 	return $future;
 }
