@@ -155,7 +155,7 @@ sub poll($self, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	my $mask = 0;
+	my $mask = $args{mask} // 0;
 	$mask |= POLLIN if $args{read};
 	$mask |= POLLOUT if $args{write};
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
@@ -379,7 +379,7 @@ sub update($original, %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $old_id = $original->udata('uring_id');
 	my $s_flags = %args ? to_sflags(\%args) : 0;
-	my $mask = 0;
+	my $mask = $args{mask} // 0;
 	$mask |= POLLIN if $args{read};
 	$mask |= POLLOUT if $args{write};
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
