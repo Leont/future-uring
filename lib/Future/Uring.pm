@@ -64,6 +64,14 @@ sub run_once($timeout = undef) {
 	}
 }
 
+sub submit() {
+	return $ring->submit;
+}
+
+sub submissions_available() {
+	return $ring->sq_space_left;
+}
+
 sub link($old_path, $new_path, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
@@ -537,6 +545,18 @@ Several functions have two versions, the second one ending in C<at> (e.g. C<open
  Future::Uring::run_once($timeout = undef)
 
 This will submit all pending submission events. It will wait for C<$timeout> seconds for events, or indefinitely if it's undefined.
+
+=func submit
+
+ Future::Uring::submit;
+
+This will submit all pending submissions to the kernel.
+
+=func submissions_available
+
+ Future::Uring::submissions_available;
+
+Check the number of available submission queue events. One may need to submit pending entries before creating a chain, because all entries in a linked chains must be submitted together.
 
 =func to_handle
 
