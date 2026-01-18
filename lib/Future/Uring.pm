@@ -52,11 +52,15 @@ sub to_handle($fh) {
 }
 
 sub run_once($timeout = undef) {
-	if (defined $timeout and $timeout != 0) {
-		my $timespec = ref($timeout) ? $timeout : Time::Spec->new($timeout);
-		$ring->run_once(1, $timespec);
+	if (defined $timeout) {
+		if ($timeout == 0) {
+			$ring->run_once(0);
+		} else {
+			my $timespec = ref($timeout) ? $timeout : Time::Spec->new($timeout);
+			$ring->run_once(1, $timespec);
+		}
 	} else {
-		$ring->run_once(not defined $timeout);
+		$ring->run_once(1);
 	}
 }
 
