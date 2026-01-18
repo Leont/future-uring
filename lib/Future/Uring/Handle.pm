@@ -274,14 +274,15 @@ sub shutdown($self, $how, %args) {
 	return $future;
 }
 
-sub splice($self, $out_fh, $nbytes, %args) {
+sub splice($self, $out, $nbytes, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
 	my $off_in = $args{off_in} // -1;
+	my $fh = $out->isa('Future::Uring::Handle') ? $out->inner : $out;
 	my $off_out = $args{off_out} // -1;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
-	my $id = $ring->splice($self->{fh}, $off_in, $out_fh, $off_out, 0, $s_flags, sub($res, $flags) {
+	my $id = $ring->splice($self->{fh}, $off_in, $fh, $off_out, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('splice', $res, $sourcename, $line));
 		} else {
@@ -311,12 +312,13 @@ sub sync($self, %args) {
 	return $future;
 }
 
-sub tee($self, $out_fh, $nbytes, %args) {
+sub tee($self, $out, $nbytes, %args) {
 	my $future = Future::Uring::_Future->new;
 	my (undef, $sourcename, $line) = caller;
+	my $fh = $out->isa('Future::Uring::Handle') ? $out->inner : $out;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
-	my $id = $ring->tee($self->{fh}, $out_fh, $nbytes, 0, $s_flags, sub($res, $flags) {
+	my $id = $ring->tee($self->{fh}, $fh, $nbytes, 0, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('tee', $res, $sourcename, $line));
 		} else {
