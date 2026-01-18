@@ -399,3 +399,182 @@ sub update($original, %args) {
 
 # ABSTRACT: A Uring filehandle
 
+=head1 SYNOPSIS
+
+ while (1) {
+   my $buffer = await $input->recv(512, timeout => 60);
+   my $result = await $output->send($buffer, timeout => 10);
+ }
+
+=head1 DESCRIPTION
+
+This is a Future::Uring handle. It offers fully asynchronous IO on a filehandle. Generally speaking its methods are the same as their well known symmetric counterparts (e.g. C<send>, C<listen>), though some have subtly different semantics (e.g. C<poll> taking only one filehandle).
+
+=method new
+
+ my $handle = Future::Uring::Handle->new($fh)
+
+This will create a new Uring handle based on a Perl handle C<$fh>.
+
+=method inner
+
+ my $fh = $handle->inner;
+
+This will return the Perl filehandle inside the Uring handle.
+
+=method accept
+
+ my $conn = await $handle->accept(%options);
+
+This will accept a new connection on a listening socket.
+
+=method allocate
+
+ await $handle->allocate($offset, $length, %options)
+
+This will allocate space in the file.
+
+=method bind
+
+ await $handle->bind($sockaddr, %options)
+
+Bind the socket to C<$sockaddr>.
+
+=method connect
+
+ await $handle->connect($sockaddr, %options)
+
+Connect the socket to C<$sockaddr>.
+
+=method listen
+
+ await $handle->listen(%options);
+
+Make the socket listen for new connections.
+
+=method poll
+
+ my $mask = await $handle->poll(%options);
+
+This will poll the filehandle, it takes the following additional options.
+
+=over 4
+
+=item * mask
+
+The polling mask, defaulting to C<0>.
+
+=item * read
+
+If true, it will add readability to the poll mask.
+
+=item * write
+
+If true, it will add writeability  to the poll mask.
+
+=back
+
+You probably need either C<mask>, or C<read>/C<write>. In any case, it will poll for hangup and other errors.
+
+=method read
+
+ my $data = await $handle->read($size, %options)
+
+This will read up to C<$size> bytes from the handle.
+
+It takes one additional named parameter, C<offset>, for the optional offset in the file.
+
+=method recv
+
+ my $data = await $handle->recv($size, %options)
+
+Receive C<$size> bytes of data from a socket.
+
+This takes two additional named arguments.
+
+=over 4
+
+=item * C<poll_first>.
+
+If set io_uring will assume the socket is currently empty and attempting to receive data will be unsuccessful. For this case, io_uring will arm internal poll and trigger a receive of the data when the socket has data to be read. This initial receive attempt can be wasteful for the case where the socket is expected to be empty, setting this flag will bypass the initial receive attempt and go straight to arming poll. If poll does indicate that data is ready to be received, the operation will proceed.
+
+=item * flags
+
+This is the standard recv flags argument (e.g. C<MSG_WAITALL>, C<MSG_TRUNC>).
+
+=back
+
+=method send / sendto
+
+ await $handle->send($data, %options)
+ await $handle->sendto($data, $address, %options)
+
+Send C<$data> over a socket.
+
+This takes two additional named arguments.
+
+=over 4
+
+=item * C<poll_first>.
+
+If set io_uring will assume the socket is currently full and attempting to send data will be unsuccessful. For this case, io_uring will arm internal poll and trigger a send of the data when the socket has space available. If poll does indicate that space is available in the socket, the operation will proceed immediately.
+
+=item * flags
+
+This is the standard recv flags argument (e.g. C<MSG_WAITALL>, C<MSG_TRUNC>).
+
+=back
+
+=method shutdown
+
+ await $handle->shutdown($how, %options)
+
+This shuts down one half of a connection. It's C<$how> argument takes the same values as the C<shutdown> builtin.
+
+=method splice
+
+ await $handle->splice($out, $nbytes, %options)
+
+Splice data from the current handle to C<$out>. Either the input or the output must be a pipe. It optionally takes two additional named parameters:
+
+=over 4
+
+=item * off_in
+
+The offset in the input file
+
+=item * off_out
+
+The offset in the output file
+
+=back
+
+=method sync
+
+ await $handle->sync(%options)
+
+This synchronizes a file to disk much like the C<fsync> system call does.
+
+This takes one additional named argument, C<datasync> that makes it behave like C<fdatasync> instead.
+
+=method tee($out_fh, $nbytes, %options)
+
+ await $handle->tee($out, $nbytes, %options)
+
+This copies C<$nbytes> bytes from the current handle to C<$out>.
+
+=method truncate
+
+ await $handle->truncate($length, %options)
+
+This truncates a file to C<$length> bytes.
+
+=method write
+
+ await $handle->write($data, %options)
+
+This writes C<$data> to C<$handle>.
+
+It takes one additional named parameter, C<offset>, for the optional offset in the file.
+
+=for Pod::Coverage close

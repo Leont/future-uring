@@ -481,56 +481,218 @@ sub update($original, $seconds, %args) {
 
 # ABSTRACT: Future returning uring methods
 
+=head1 SYNOPSIS
+
+ use Future::Uring;
+ use Future::AsyncAwait;
+
+ my $handle = await Future::Uring::open("input.txt");
+ my $result = await $handle->write($buffer);
+
 =head1 DESCRIPTION
 
-=head1 FUNCTIONS
+B<NOTE: This module is an early/experimental release, API stability is not guaranteed yet>.
 
-Some text about the functions
+This module is an end-user friendly wrapper around Linux' C<io_uring> mechanism. Uring is based on two sets of ring buffers, the submission queue and the completion queue. For every I/O request you need to make (like to read a file, write a file, accept a socket connection, etc), you create a submission queue entry, that describes the I/O operation you need to get done and add it to the tail of the submission queue (SQ). Most functions have the same name name as their synchronous counterparts.
 
-=func run_once($timeout)
 
-=func link
+All IO functions take the following optional named parameters (many take additional ones):
 
- sub link($old_path, $new_path, %args)
+=over 4
 
-=func linkat
+=item * async
 
- linkat($old_dir, $old_path, $new_dir, $new_path, %args)
+Normal operation for io_uring is to try and issue a submission as non-blocking first, and if that fails, execute it in an async manner. To support more efficient overlapped operation of requests that the application knows/assumes will always (or most of the time) block, the application can ask for a submission to be issued async from the start. Note that this flag immediately causes the submission event to be offloaded to an async helper thread with no initial non-blocking attempt. This may be less efficient and should not be used liberally or without understanding the performance and efficiency tradeoffs.
 
-=func mkdir
+=item * link
 
-=func mkdirat
+When this flag is specified, the submission event forms a link with the next submission event in the submission ring. That next submission event will not be started before the previous request completes. This, in effect, forms a chain of submission events, which can be arbitrarily long. The tail of the chain is denoted by the first submission event that does not have this flag set. Chains are not supported across submission boundaries. Even if the last submission event in a submission has this flag set, it will still terminate the current chain. This flag has no effect on previous submission event submissions, nor does it impact submission events that are outside of the chain tail. This means that multiple chains can be executing in parallel, or chains and individual submission events. Only members inside the chain are serialized. A chain of submission events will be broken if any request in that chain ends in error.
 
-=func open
+=item * hardlink
 
-=func openat
+Like C<link>, except the links aren't severed if an error or unexpected result occurs.
 
-=func rename
+=item * drain
 
-=func renameat
+When this flag is specified, the submission event will not be started before previously submitted submission events have completed, and new submission events will not be started before this one completes.
 
-=func rmdir
+=item * timeout
 
-=func rmdirat
+This adds a link timeout to the request
 
-=func socket
+=item * timeout_clock
 
-=func timeout_for
+This sets the timeout clock. It defaults to C<monotonic>.
 
-=func timeout_until
+=item * timeout_absolute
 
-=func unlink
+If set, the passed timeout will not be a relative time
 
-=func unlinkat
+=back
 
-=func waitid
+Several functions have two versions, the second one ending in C<at> (e.g. C<open> and C<openat>). In such cases the latter takes an additional directory descriptor as argument for each path argument; this will be used as base instead of the current directory. Passing undef is equivalent to passing it the current directory.
 
-=func waitpid
+=func run_once
+
+ Future::Uring::run_once($timeout = undef)
+
+This will submit all pending submission events. It will wait for C<$timeout> seconds for events, or indefinitely if it's undefined.
 
 =func to_handle
 
+ my $handle = Future::Uring::to_handle($fh)
+
+This takes a Perl handle and turns it into a L<Future::Uring::Handle>.
+
+=func link / linkat
+
+ await Future::Uring::link($old_path, $new_path, %options)
+ await Future::Uring::linkat($old_dirh, $old_path, $new_dir, $new_path, %options)
+
+This creates a hard link from C<$new_path> to C<$old_path>.
+
+This takes one additional named argument: C<follow_symlink>, if true and C<$oldpath> is a symlink, it will be followed before the operation.
+
+=func mkdir / mkdirat
+
+ await Future::Uring::mkdir($dirname, %options)
+ await Future::Uring::mkdirat($dirh, $dirname, %options)
+
+Make directory C<$dirname>.
+
+=func open / openat
+
+ my $handle = await Future::Uring::open($filename, $mode = '<', %options);
+ my $handle = await Future::Uring::openat($dirh, $filename, $mode = '<', %options);
+
+This opens a file, and returns it as a new L<handle|Future::Uring::Handle>.
+
+This takes several additional options:
+
+=over 4
+
+=item * mode
+
+The permission mode that will be used if the file is newly created (e.g. C<0644>).
+
+=item * d_sync
+
+If true, write operations on the file will complete according to the requirements of synchronized I/O data integrity completion.
+
+=item * exclusive
+
+Ensure that this call creates the file: if this flag is specified in conjunction with a creating C<$mode>, and path already exists, then open() fails with the error C<EEXIST>.
+
+=item * no_follow
+
+If the trailing component (i.e., basename) of path is a symbolic link, then the open fails with the error ELOOP. Symbolic links in earlier components of the pathname will still be followed.
+
+=item * sync
+
+If true write operations on the file will complete according to the requirements of synchronized I/O file integrity completion (by contrast with the synchronized I/O data integrity completion provided by C<d_sync>.
+
+=item * tempfile
+
+Create an unnamed temporary regular file. The path argument specifies a directory; an unnamed inode will be created in that directory's filesystem. Anything written to the resulting file will be lost when the last file descriptor is closed, unless the file is given a name.
 
 
-1;
+=back
 
-# ABSTRACT: Future returning uring methods
+=func rename / renameat
+
+ await Future::Uring::rename($old_path, $new_path, %options)
+ await Future::Uring::renameat($old_dirh, $old_path, $new_dirh, $new_path, %options)
+
+Rename the file at C<$old_path> to C<$new_path>.
+
+=over 4
+
+=item * exchange
+
+Atomically exchange oldpath and newpath. Both pathnames must exist but may be of different types (e.g., one could be a non-empty directory and the other a symbolic link).
+
+=item * no_replace
+
+Don't overwrite newpath of the rename. Return an error if newpath already exists.
+
+=back
+
+=func rmdir / rmdirat
+
+ await Future::Uring::rmdir($dir, %options)
+ await Future::Uring::rmdirat($dirh, $dir, %options)
+
+=func socket
+
+ my $handle = await Future::Uring::socket($socket, $domain, $type = STREAM_SOCKET, $protocol = 0);
+
+This creates a new L<handle|Future::Uring::Handle>, taking the same arguments as perl's built-in C<socket>.
+ 
+=func timeout_for
+
+ await Future::Uring::timeout_for($seconds, %options)
+
+This creates a relative timeout for C<$seconds>. C<$seconds> must either be a number or a L<Time::Spec> object.
+
+It takes one additional named argument: C<clock>, with allowed values are C<'monotonic'> (default), C<'boottime'> and C<'realtime'>.
+
+=func timeout_until
+
+ await Future::Uring::timeout_until($moment, %options)
+
+This creates an absolute timeout for C<$moment>. C<$moment> must either be a number or a L<Time::Spec> object.
+
+It takes one additional named argument: C<clock>, with allowed values are C<'monotonic'>, C<'boottime'> and C<'realtime'> (default).
+
+=func unlink / unlinkat
+
+ await Future::Uring::unlink($filename, %options)
+ await Future::Uring::unlinkat($dirh, $filename, %options)
+
+This will unlink the file at C<$filename>.
+
+=func waitid
+
+ await Future::Uring::waitid($type, $id, %options)
+
+This will wait for a child process to terminate. It will return the status as a L<Signal::Info> object. The mechanism of process selection depends on the value of C<$type>.
+
+=over 4
+
+=item * C<'pid'>
+
+It will wait for the process whose pid if C<$id>
+
+=item * C<'pgid'>
+
+It will wait for a child process from process group C<$id>.
+
+=item * C<'pidfd'>
+
+This will wait for the process behind pidfd C<$id>, which may be a L<Linux::FD::Pid> object instead of a descriptor.
+
+=item * C<'all'>
+
+This will ignore the value of C<$id>, and will wait for any child.
+
+=back
+
+It takes the following additional named arguments:
+
+=over 4
+
+=item * C<event>
+
+The type of event what is waited for, it can be any of C<'exited'> (the default), C<'stopped'> or C<'continued'>.
+
+=item * C<nowait>
+
+If true, it will leave the child in a waitable state.
+
+=back
+
+=func waitpid
+
+ await Future::Uring::waitpid($pid, %options)
+
+This is a wrapper of C<waitid('pid', $pid, %options)>, except that it will return a conventional exit status instead of a L<Signal::Info> object.
