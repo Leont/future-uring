@@ -163,7 +163,7 @@ sub poll($self, %args) {
 		if ($res < 0) {
 			$future->fail(Future::Uring::Exception->new('poll', $res, $sourcename, $line));
 		} else {
-			$future->done;
+			$future->done($res);
 		}
 	});
 	if ($args{mutable}) {
