@@ -4,7 +4,7 @@ use 5.020;
 use warnings;
 use experimental 'signatures';
 
-use IO::Uring
+use IO::Uring 0.011
 	qw/IOSQE_ASYNC IOSQE_IO_LINK IOSQE_IO_HARDLINK IOSQE_IO_DRAIN/,
 	qw/IORING_TIMEOUT_ABS IORING_TIMEOUT_BOOTTIME IORING_TIMEOUT_REALTIME IORING_TIMEOUT_ETIME_SUCCESS/,
 	qw/AT_SYMLINK_FOLLOW RENAME_EXCHANGE RENAME_NOREPLACE AT_REMOVEDIR/,
@@ -327,7 +327,6 @@ sub timeout_for($seconds, %args) {
 		} else {
 			$future->done;
 		}
-		$time_spec;
 	});
 	if ($args{mutable}) {
 		bless $future, 'Future::Uring::_TimeoutFuture';
@@ -353,7 +352,6 @@ sub timeout_until($seconds, %args) {
 		} else {
 			$future->done;
 		}
-		$time_spec;
 	});
 	if ($args{mutable}) {
 		bless $future, 'Future::Uring::_TimeoutFuture';

@@ -250,7 +250,6 @@ sub sendto($self, $buffer, $name, %args) {
 		} else {
 			$future->fail(Future::Uring::Exception->new('sendto', $res, $sourcename, $line));
 		}
-		($buffer, $name);
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
@@ -359,7 +358,6 @@ sub write($self, $buffer, %args) {
 		} else {
 			$future->fail(Future::Uring::Exception->new('write', $res, $sourcename, $line));
 		}
-		$buffer;
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
 	add_timeout($ring, \%args) if $args{timeout};
