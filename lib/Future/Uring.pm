@@ -149,6 +149,24 @@ sub mkdirat($dir, $path, $mode, %args) {
 	return $future;
 }
 
+sub nop(%args) {
+	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
+	my $s_flags = to_sflags(\%args);
+	my $ring = ring;
+	$ring->ensure_sqes(2) if $args{timeout};
+	my $id = $ring->nop($s_flags, sub($res, $flags) {
+		if ($res < 0) {
+			$future->fail(Future::Uring::Exception->new('nop', $res, $sourcename, $line));
+		} else {
+			$future->done;
+		}
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
+
 my %main_flags = (
 	'<'   => O_RDONLY,
 	'+<'  => O_RDWR,
@@ -604,6 +622,12 @@ This takes one additional named argument: C<follow_symlink>, if true and C<$oldp
  await Future::Uring::mkdirat($dirh, $dirname, %options)
 
 Make directory C<$dirname>.
+
+=func nop
+
+ await Future::Uring::nop(%options);
+
+This will do absolutely nothing. This can be useful though if you want to run some code after submissions have been made or need to keep something alive until that point.
 
 =func open / openat
 
