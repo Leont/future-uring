@@ -1,6 +1,8 @@
 Revision history for Future-Uring
 
 {{$NEXT}}
+
+0.002     2026-02-18 23:50:22+01:00 Europe/Brussels
           - Adapt to better memory management in IO::Uring
           - Postpone ring instantiation until first use
           - Add nop function
