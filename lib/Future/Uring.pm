@@ -276,12 +276,13 @@ sub renameat($old_dir, $old_path, $new_dir, $new_path, %args) {
 
 sub rmdir($path, %args) {
 	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
 	my $s_flags = %args ? to_sflags(\%args) : 0;
 	my $ring = ring;
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->unlink($path, AT_REMOVEDIR, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			$future->fail(exception('rmdir', $res));
+			$future->fail(Future::Uring::Exception->new('rmdir', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
@@ -298,7 +299,7 @@ sub rmdirat($dir, $path, %args) {
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->unlinkat($dir, $path, AT_REMOVEDIR, $s_flags, sub($res, $flags) {
 		if ($res < 0) {
-			$future->fail(exception('rmdirat', $res));
+			$future->fail(Future::Uring::Exception->new('rmdirat', $res, $sourcename, $line));
 		} else {
 			$future->done;
 		}
