@@ -2,6 +2,7 @@ Revision history for Future-Uring
 
 {{$NEXT}}
           - Remove *at functions
+          - Add statx function and method
           - Fix rmdir exception generation
 
 0.002     2026-02-18 23:50:22+01:00 Europe/Brussels

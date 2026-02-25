@@ -15,6 +15,7 @@ use Fcntl qw/O_RDONLY O_RDWR O_WRONLY O_APPEND O_CREAT O_DIRECT O_DSYNC O_EXCL O
 use Socket qw/AF_INET AF_INET6 AF_UNIX SOCK_STREAM SOCK_DGRAM SOCK_SEQPACKET SOCK_RAW/;
 use IO::File;
 use IO::Socket;
+use File::StatX qw/STATX_BASIC_STATS STATX_BTIME/;
 use Signal::Info qw/CLD_EXITED CLD_DUMPED/;
 use Time::Spec;
 
@@ -241,6 +242,27 @@ sub socket($family_name, %args) {
 			$future->done(Future::Uring::Handle->new($fh));
 		} else {
 			$future->fail(Future::Uring::Exception->new('socket', $res, $sourcename, $line));
+		}
+	});
+	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
+	add_timeout($ring, \%args) if $args{timeout};
+	return $future;
+}
+
+sub statx($path, %args) {
+	my $future = Future::Uring::_Future->new;
+	my (undef, $sourcename, $line) = caller;
+	my $flags = $args{flags} // 0;
+	my $mask = $args{mask} // STATX_BASIC_STATS | STATX_BTIME;
+	my $stat = File::StatX->new;
+	my $s_flags = %args ? to_sflags(\%args) : 0;
+	my $ring = ring;
+	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
+	my $id = $ring->statx($args{base}, $path, $flags, $mask, $stat, $s_flags, sub($res, $flags) {
+		if ($res >= 0) {
+			$future->done($stat);
+		} else {
+			$future->fail(Future::Uring::Exception->new('statx', $res, $sourcename, $line));
 		}
 	});
 	$future->on_cancel(sub { $ring->cancel($id, 0, 0) }) if $args{mutable};
@@ -624,6 +646,28 @@ A dirhandle that acts as the base of any relative C<$path>. Defaults to the curr
 
 This creates a new L<handle|Future::Uring::Handle>, taking the same arguments as perl's built-in C<socket>.
  
+=func statx
+
+ my $stat = await Future::Uring::statx($path, %options)
+
+This states a file, producing a L<File::StatX> object.
+
+=over 4
+
+=item * mask
+
+The mask used when stating, defaulting to C<STATX_BASIC_STATS | STATX_BTIME>.
+
+=item * flags
+
+The flags used when stating, defaulting to C<0>.
+
+=item * base
+
+A dirhandle that acts as the base of any relative C<$path>. Defaults to the current working directory (represented by undef).
+
+=back
+
 =func timeout_for
 
  await Future::Uring::timeout_for($seconds, %options)
