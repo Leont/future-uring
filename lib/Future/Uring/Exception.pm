@@ -11,7 +11,7 @@ require Future::Uring;
 
 sub new($class, $operation, $res, $filename, $line) {
 	my $error = do { local $! = -$res; "$!" };
-	bless {
+	return bless {
 		operation => $operation,
 		errno     => -$res,
 		error     => $error,
@@ -51,7 +51,7 @@ sub PROPAGATE($self, $filename, $line) {
 		error     => $self->{error},
 		filename  => $filename,
 		line      => $line,
-	}, ref($self);
+	}, ref $self;
 }
 
 1;

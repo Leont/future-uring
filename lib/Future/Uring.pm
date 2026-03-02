@@ -24,6 +24,7 @@ use Future::Uring::Exception;
 
 sub ring() {
 	state $ring = IO::Uring->new(our $ring_size //= 128);
+	return $ring;
 }
 
 my sub to_sflags($args) {
@@ -48,6 +49,7 @@ my sub add_timeout($ring, $args) {
 	$flags |= IORING_TIMEOUT_ABS if $args->{timeout_absolute};
 	$s_flags |= IOSQE_IO_LINK    if $args->{link};
 	$ring->link_timeout($time_spec, $flags, $s_flags);
+	return;
 }
 
 sub to_handle($fh) {
@@ -58,13 +60,13 @@ sub run_once($timeout = undef) {
 	my $ring = ring();
 	if (defined $timeout) {
 		if ($timeout == 0) {
-			$ring->run_once(0);
+			return $ring->run_once(0);
 		} else {
 			my $timespec = ref($timeout) ? $timeout : Time::Spec->new($timeout);
-			$ring->run_once(1, $timespec);
+			return $ring->run_once(1, $timespec);
 		}
 	} else {
-		$ring->run_once(1);
+		return $ring->run_once(1);
 	}
 }
 

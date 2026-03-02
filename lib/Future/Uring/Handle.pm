@@ -39,6 +39,7 @@ my sub add_timeout($ring, $args) {
 	$flags |= IORING_TIMEOUT_ABS if $args->{timeout_absolute};
 	$s_flags |= IOSQE_IO_LINK    if $args->{link};
 	$ring->link_timeout($time_spec, $flags, $s_flags);
+	return;
 }
 
 sub new($class, $fh) {
@@ -195,7 +196,7 @@ sub recv($self, $length, %args) {
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->recv($self->{fh}, $buffer, $flags, $p_flags, $s_flags, sub($res, $flags) {
 		if ($res > 0) {
-			$future->done($res == $length ? $buffer : substr($buffer, 0, $res));
+			$future->done($res == $length ? $buffer : substr $buffer, 0, $res);
 		} elsif ($res == 0) {
 			$future->done;
 		} else {
@@ -217,7 +218,7 @@ sub read($self, $length, %args) {
 	$ring->submit if $args{timeout} && $ring->sq_space_left < 2;
 	my $id = $ring->read($self->{fh}, $buffer, $offset, $s_flags, sub($res, $flags) {
 		if ($res > 0) {
-			$future->done($res == $length ? $buffer : substr($buffer, 0, $res));
+			$future->done($res == $length ? $buffer : substr $buffer, 0, $res);
 		} elsif ($res == 0) {
 			$future->done;
 		} else {
