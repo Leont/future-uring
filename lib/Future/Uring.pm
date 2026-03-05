@@ -11,7 +11,7 @@ use IO::Uring 0.012
 	qw/P_PID P_PGID P_PIDFD P_ALL WEXITED WSTOPPED WCONTINUED WNOWAIT/;
 use Carp 'croak';
 use Errno qw/ETIME/;
-use Fcntl qw/O_RDONLY O_RDWR O_WRONLY O_APPEND O_CREAT O_DIRECT O_DSYNC O_EXCL O_NOFOLLOW O_SYNC O_TMPFILE/;
+use Fcntl qw/O_RDONLY O_RDWR O_WRONLY O_APPEND O_CREAT O_DIRECT O_DSYNC O_EXCL O_NOFOLLOW O_SYNC/;
 use Socket qw/AF_INET AF_INET6 AF_UNIX SOCK_STREAM SOCK_DGRAM SOCK_SEQPACKET SOCK_RAW/;
 use IO::File;
 use IO::Socket;
@@ -147,7 +147,6 @@ my %extra_flags = (
 	exclusive => O_EXCL,
 	no_follow => O_NOFOLLOW,
 	sync      => O_SYNC,
-	tempfile  => O_TMPFILE
 );
 
 use subs 'open';
@@ -594,11 +593,6 @@ If the trailing component (i.e., basename) of path is a symbolic link, then the 
 =item * sync
 
 If true write operations on the file will complete according to the requirements of synchronized I/O file integrity completion (by contrast with the synchronized I/O data integrity completion provided by C<d_sync>.
-
-=item * tempfile
-
-Create an unnamed temporary regular file. The path argument specifies a directory; an unnamed inode will be created in that directory's filesystem. Anything written to the resulting file will be lost when the last file descriptor is closed, unless the file is given a name.
-
 
 =back
 
