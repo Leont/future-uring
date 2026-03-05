@@ -156,6 +156,7 @@ sub open($filename, $open_mode = '<', %args) {
 	my (undef, $sourcename, $line) = caller;
 	my $s_flags = to_sflags(\%args);
 	my $flags = $main_flags{$open_mode} // croak("Unknown mode '$open_mode'");
+	$flags |= 0+$args{flags} if $args{flags};
 	for my $key (keys %extra_flags) {
 		$flags |= $extra_flags{$key} if $args{$key};
 	}
@@ -577,6 +578,10 @@ The permission mode that will be used if the file is newly created (e.g. C<0644>
 =item * base
 
 A dirhandle that acts as the base of any relative C<$path>. Defaults to the current working directory (represented by undef).
+
+=item * flags
+
+The value of the C<flags> argument to C<open>, it will be amended with the named arguments below.
 
 =item * d_sync
 

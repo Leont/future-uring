@@ -3,6 +3,7 @@ Revision history for Future-Uring
 {{$NEXT}}
           - Bump IO::Uring dependency for statx
           - Remove tmpfile named argument
+          - Add flags argument to open
 
 0.003     2026-02-26 18:47:48+01:00 Europe/Brussels
           - Remove *at functions
