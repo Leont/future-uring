@@ -5,6 +5,7 @@ Revision history for Future-Uring
           - Remove tmpfile named argument
           - Add flags argument to open
           - Print OS name and version in tests
+          - Use IO::Uring::Singleton
 
 0.003     2026-02-26 18:47:48+01:00 Europe/Brussels
           - Remove *at functions

@@ -6,16 +6,13 @@ use experimental 'signatures';
 
 require Future::Uring;
 
-use File::StatX qw/STATX_BASIC_STATS STATX_BTIME/;
-
-*ring = *Future::Uring::ring;
-sub ring;
-
 use IO::Uring qw/
 	IORING_FSYNC_DATASYNC IOSQE_ASYNC IOSQE_IO_LINK IOSQE_IO_HARDLINK IOSQE_IO_DRAIN IORING_RECVSEND_POLL_FIRST
 	IORING_TIMEOUT_ABS IORING_TIMEOUT_BOOTTIME IORING_TIMEOUT_REALTIME
 	/;
+use IO::Uring::Singleton 'ring';
 use IO::Poll qw/POLLIN POLLOUT/;
+use File::StatX qw/STATX_BASIC_STATS STATX_BTIME/;
 
 my sub to_sflags($args) {
 	my $result = 0;

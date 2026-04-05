@@ -9,6 +9,7 @@ use IO::Uring 0.012
 	qw/IORING_TIMEOUT_ABS IORING_TIMEOUT_BOOTTIME IORING_TIMEOUT_REALTIME IORING_TIMEOUT_ETIME_SUCCESS/,
 	qw/AT_SYMLINK_FOLLOW RENAME_EXCHANGE RENAME_NOREPLACE AT_REMOVEDIR/,
 	qw/P_PID P_PGID P_PIDFD P_ALL WEXITED WSTOPPED WCONTINUED WNOWAIT/;
+use IO::Uring::Singleton 'ring';
 use Carp 'croak';
 use Errno qw/ETIME/;
 use Fcntl qw/O_RDONLY O_RDWR O_WRONLY O_APPEND O_CREAT O_DIRECT O_DSYNC O_EXCL O_NOFOLLOW O_SYNC/;
@@ -21,11 +22,6 @@ use Time::Spec;
 
 use Future::Uring::Handle;
 use Future::Uring::Exception;
-
-sub ring() {
-	state $ring = IO::Uring->new(our $ring_size //= 128);
-	return $ring;
-}
 
 my sub to_sflags($args) {
 	my $result = 0;
