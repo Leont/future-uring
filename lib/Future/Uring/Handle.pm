@@ -2,7 +2,7 @@ package Future::Uring::Handle;
 
 use 5.020;
 use warnings;
-use experimental 'signatures';
+use experimental qw/signatures lexical_subs/;
 
 require Future::Uring;
 
